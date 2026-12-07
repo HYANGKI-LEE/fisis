@@ -624,6 +624,10 @@ function kisRenderStackJ(el, ser, idx) {
                showlegend: false, hoverinfo: 'skip', cliponaxis: false});
   var layout = {barmode: 'relative', height: 360, margin: {t: 50, b: 60, l: 55, r: 10}, title: kisTitle(el), xaxis: kisXAxis(x.length),
                 yaxis: {tickformat: ',', rangemode: 'tozero'}, legend: {}};
+  if (cfg.top) {   // 항목이 많으면 범례가 막대를 가리지 않게 위로
+    layout.height = 420; layout.margin.t = 110; layout.title.yref = 'container'; layout.title.y = 0.99; layout.title.yanchor = 'top';
+    layout.legend = {orientation: 'h', x: 0, y: 1.03, yanchor: 'bottom', font: {size: 9}, traceorder: 'normal'};
+  }
   if (cfg.line && ser[cfg.line.k]) {
     traces.push({x: x, y: idxC.map(function(i){ return ser[cfg.line.k][i]; }), type: 'scatter', mode: 'lines', yaxis: 'y2', name: cfg.line.n,
                  connectgaps: true, line: {color: cfg.line.c, width: 2.6}, hovertemplate: '%{x}<br>' + cfg.line.n + ' %{y:.1f}%<extra></extra>'});
@@ -1120,11 +1124,14 @@ function ppButtons() {
 }
 
 // 회사별 추이 비교: 선택한 지표를 회사마다 한 줄씩 (카드사 전체는 굵은 남색선, 선택한 회사는 굵게)
-var ALLCO_COLORS = ['#2980B9', '#E8312F', '#F5B301', '#70AD47', '#8E44AD', '#17A2B8', '#ED7D31', '#7F7F7F'];
+var ALLCO_COLORS = ['#2980B9', '#E8312F', '#F5B301', '#70AD47', '#8E44AD', '#17A2B8', '#ED7D31', '#7F7F7F',
+                    '#8C564B', '#E377C2', '#BCBD22', '#1ABC9C', '#000000', '#9EC5FE', '#FF9896'];
 function kisRenderAllco(el, ser, idx) {
   var cfg = JSON.parse(el.dataset.allco), k = cfg.k, S = KIS.d.series;
   var suffix = el.dataset.unit === '%' ? '%' : el.dataset.unit;
-  var names = KIS.d.companies.filter(function(c){ return c !== KIS.d.allLabel; }).slice().sort();
+  // 회사가 많은 업권은 payload의 allco 목록만 그리고, 목록 밖 회사를 고르면 맨 뒤에 추가 (기존 회사 색이 안 바뀌게)
+  var names = (KIS.d.allco || KIS.d.companies.filter(function(c){ return c !== KIS.d.allLabel; })).slice().sort();
+  if (KIS.company !== KIS.d.allLabel && names.indexOf(KIS.company) < 0 && S[KIS.company]) names.push(KIS.company);
   var sources = [];
   if (S[KIS.d.allLabel] && S[KIS.d.allLabel][k]) sources.push({name: KIS.d.allLabel, s: S[KIS.d.allLabel], color: '#1F3864', width: 3.6, dash: 'solid'});
   names.forEach(function(c, i){
@@ -1138,14 +1145,25 @@ function kisRenderAllco(el, ser, idx) {
     if (j < firstOk) firstOk = j;
   });
   if (firstOk >= idx.length) { emptyChartMsg(el.id, '이 기간엔 데이터가 없어요.'); return; }
+  if (sources.length > 10) sources.forEach(function(src){   // 좁은 범례에 4개씩 들어가게 이름 줄이기
+    src.name = src.name === KIS.d.allLabel ? '전체' : src.name.replace(/(생명|부동산신탁|신탁)$/, '');
+  });
   var idxC = idx.slice(firstOk);
   var x = idxC.map(function(i){ return KIS.d.quarters[i]; });
   var traces = sources.map(function(src){
     return {x: x, y: idxC.map(function(i){ return src.s[k][i]; }), type: 'scatter', mode: 'lines', name: src.name, connectgaps: true,
             line: {color: src.color, width: src.width, dash: src.dash}, hovertemplate: '%{x}<br>' + src.name + ' %{y:.2f}' + suffix + '<extra></extra>'};
   });
+  // 회사가 10곳 넘으면 범례를 한 줄에 4개씩 작게 (안 그러면 2열로 쌓여 제목과 겹침)
+  var many = sources.length > 10;
+  var legend = {orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom', font: {size: many ? 9 : 10}};
+  if (many) { legend.entrywidthmode = 'fraction'; legend.entrywidth = 0.25; legend.itemwidth = 30; }
+  var yaxis = {ticksuffix: suffix === '%' ? '%' : ''};
+  if (cfg.ymax) yaxis.range = [0, cfg.ymax];
+  var title = kisTitle(el);
+  if (many) { title.yref = 'container'; title.y = 0.99; title.yanchor = 'top'; }   // 제목은 맨 위, 그 아래 범례
   plotReact(el.id, traces, {
-    height: 340, margin: {t: 95, b: 60, l: 55, r: 10}, title: kisTitle(el), xaxis: kisXAxis(x.length),
-    yaxis: {ticksuffix: suffix === '%' ? '%' : ''}, legend: {orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom', font: {size: 10}}
+    height: many ? 390 : 340, margin: {t: many ? 125 : 95, b: 60, l: 55, r: many ? 5 : 10}, title: title, xaxis: kisXAxis(x.length),
+    yaxis: yaxis, legend: legend
   }, {displaylogo: false, responsive: true});
 }
