@@ -20,7 +20,7 @@ from dashboard.format import format_ym  # noqa: E402
 from dashboard.loader import latest_final_df_path  # noqa: E402
 
 SECTOR = "신용카드사"
-START_YM = 201103
+START_YM = 200212      # FISIS 신용카드사 최초 분기(2002.12)부터. 2008.03 전에는 요약재무상태표·손익 통계표 양식이 달라 비율형 통계표 중심으로만 값이 있음
 ALL_LABEL = "카드사 전체"      # 전업카드사 7개(BC카드 제외 - 3사 자료도 같은 범위)
 # (표시명, FISIS 금융회사코드, 합산 포함 여부)
 CO_LIST = [
@@ -69,9 +69,31 @@ class CardData:
             self._cache[key] = m.reindex(index=self.names, columns=self.cal)
         return self._cache[key] / scale
 
+    # 옛 양식의 같은 의미 코드. 2010.12까지(SC118)는 수익합계(A)·비용합계(C)가 영업수익(B)·영업비용(D)이고,
+    # 2007.12까지(SC006)는 다른 코드 체계. 새 양식(2011.03~)이 있으면 그 값이 우선.
+    ALT_2008 = {"A": "B", "C": "D"}
+    OLD_IS = {"A": "A", "C": "B", "H": "I", "J": "K", "D5": "B6", "B2": "A2", "B3": "A3", "B4": "A4", "D2": "B3", "D3": "B4"}
+
     def cum(self, code):
-        """손익계산서 누계(연초~해당 분기): 2018.09까지 SC118, 2018.12부터 SC218."""
-        return self.g("SC118", code, "누계").combine_first(self.g("SC218", code, "누계"))
+        """손익계산서 누계(연초~해당 분기): 2007.12까지 SC006, 2008.03~2018.09 SC118, 2018.12부터 SC218."""
+        new = self.g("SC118", code, "누계").combine_first(self.g("SC218", code, "누계"))
+        if code in self.ALT_2008:
+            new = new.combine_first(self.g("SC118", self.ALT_2008[code], "누계"))
+        if code == "D1":     # 이자비용 = 차입금이자 + 사채이자
+            old = self.g("SC006", "B1", "누계") + self.g("SC006", "B2", "누계").fillna(0)
+        elif code in self.OLD_IS:
+            old = self.g("SC006", self.OLD_IS[code], "누계")
+        else:
+            return new
+        return new.combine_first(old)
+
+    def old_bs(self, table_new, table_old, code, old_codes=None):
+        """재무상태표: 2008.03 이후 새 양식, 그 전은 옛 양식(코드 합산 가능)."""
+        new = self.g(table_new, code, "금액")
+        old = self.g(table_old, old_codes[0] if old_codes else code, "금액")
+        for c in (old_codes or [])[1:]:
+            old = old.fillna(0) + self.g(table_old, c, "금액").fillna(0)
+        return new.combine_first(old)
 
     def _flow(self, cumdf):
         """누계 -> 당분기 (1분기는 누계, 그 외는 직전 분기 누계와의 차)."""
@@ -120,17 +142,19 @@ class CardData:
         # ================= 재무상태표 (SC103 자산 / SC104 부채·자본)
         A = lambda c: g("SC103", c, "금액")
         L = lambda c: g("SC104", c, "금액")
-        asset = A("A")
+        asset = self.old_bs("SC103", "SC003", "A")
         cashdep, sec, loan, card, inst, lease, nbt = A("A1"), A("A2"), A("A3"), A("A4"), A("A5"), A("A6"), A("A7")
         ops = f0(card) + f0(inst) + f0(lease) + f0(loan) + f0(nbt)
         ops = ops.where(asset.notna())
         oth_a = asset - f0(cashdep) - f0(sec) - ops
-        borrow, b_loan, bond = L("A11"), L("A110"), L("A115")
-        liab, eq = L("A1"), L("A2")
+        borrow = self.old_bs("SC104", "SC004", "A11", ["A111", "A113", "A114", "A131", "A132"])
+        b_loan = self.old_bs("SC104", "SC004", "A110", ["A111", "A114", "A132"])
+        bond = self.old_bs("SC104", "SC004", "A115", ["A113", "A131"])
+        liab, eq = self.old_bs("SC104", "SC004", "A1"), self.old_bs("SC104", "SC004", "A2")
         for k, v in (("bs_cashdep", cashdep), ("bs_sec", sec), ("bs_ops", ops), ("bs_card", card), ("bs_inst", inst), ("bs_lease", lease),
                      ("bs_loan", loan), ("bs_nbt", nbt), ("bs_oth_a", oth_a), ("bs_asset", asset), ("bs_borrow", borrow),
                      ("bs_b_loan", b_loan), ("bs_bond", bond), ("bs_pay", L("A120")), ("bs_unused", L("A12C")), ("bs_liab", liab),
-                     ("bs_capital", L("A21")), ("bs_equity", eq),
+                     ("bs_capital", self.old_bs("SC104", "SC004", "A21")), ("bs_equity", eq),
                      ("bs_oth_l", liab - f0(borrow)), ("bs_loan_nbt", f0(loan) + f0(nbt))):
             add_sum(k, v)
         add_ratio("bs_ops_yoy", ops - ops.shift(4, axis=1), ops.shift(4, axis=1))     # 영업자산 증감률(전년 동기 대비)
@@ -139,7 +163,9 @@ class CardData:
         # ================= 손익계산서 (누계 -> 당분기)
         C = self.cum
         reversal = f0(C("B67")) + f0(C("B68")) + f0(C("B81"))
-        dae_gross = f0(C("D69")) + f0(C("D6A")) + f0(C("D6C")) + f0(C("D91"))
+        dae_new = f0(C("D69")) + f0(C("D6A")) + f0(C("D6C")) + f0(C("D91"))
+        in_2008 = pd.DataFrame(np.tile(self.cal_i >= 200803, (len(self.names), 1)), index=self.names, columns=self.cal)
+        dae_gross = dae_new.where(in_2008 & C("C").notna()).combine_first(self.g("SC006", "B71", "누계"))     # 2007.12 이전은 기타영업비용의 대손상각비
         has = C("A").notna()
         rev = (C("A") - reversal)
         cost = (C("C") - dae_gross)
