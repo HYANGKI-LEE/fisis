@@ -1146,7 +1146,7 @@ function kisRenderAllco(el, ser, idx) {
   });
   if (firstOk >= idx.length) { emptyChartMsg(el.id, '이 기간엔 데이터가 없어요.'); return; }
   if (sources.length > 10) sources.forEach(function(src){   // 좁은 범례에 4개씩 들어가게 이름 줄이기
-    src.name = src.name === KIS.d.allLabel ? '전체' : src.name.replace(/(생명|부동산신탁|신탁)$/, '');
+    src.name = src.name === KIS.d.allLabel ? '전체' : src.name.replace(/(생명|부동산신탁|신탁|캐피탈|파이낸셜)$/, '');
   });
   var idxC = idx.slice(firstOk);
   var x = idxC.map(function(i){ return KIS.d.quarters[i]; });

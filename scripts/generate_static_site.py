@@ -37,6 +37,8 @@ import card_charts  # noqa: E402
 import card_data  # noqa: E402
 import trust_charts  # noqa: E402
 import trust_data  # noqa: E402
+import capital_charts  # noqa: E402
+import capital_data  # noqa: E402
 import life_charts  # noqa: E402
 import life_data  # noqa: E402
 import overview_data  # noqa: E402
@@ -991,6 +993,16 @@ def render_card_page(sector_key: str, sector: str) -> str:
     return tabs_html(card_charts.TAB_LABELS, bodies) + card_charts.render_data_script(payload)
 
 
+def render_capital_page(sector_key: str, sector: str) -> str:
+    """캐피탈사: 다른 업권 전용 페이지와 같은 양식, 한신평·한기평·NICE 할부리스 자료의 항목 합집합."""
+    payload = capital_data.build_capital_payload()
+    if payload is None:
+        return '<p class="caption">아직 수집된 데이터가 없어요.</p>'
+    list_rows, list_q = capital_data.build_list_rows()
+    bodies = capital_charts.render_bodies(sector_key, payload["quarters"], capital_charts.render_list_tab(list_rows, list_q))
+    return tabs_html(capital_charts.TAB_LABELS, bodies) + capital_charts.render_data_script(payload)
+
+
 def render_life_page(sector_key: str, sector: str) -> str:
     """생명보험: 다른 업권 전용 페이지와 같은 양식, 한신평·한기평·NICE 생명보험 자료의 항목 합집합."""
     payload = life_data.build_life_payload()
@@ -1878,6 +1890,8 @@ def build() -> str:
             content = render_trust_page(key, s)
         elif s == "생명보험":
             content = render_life_page(key, s)
+        elif s == "캐피탈사":
+            content = render_capital_page(key, s)
         elif s == "업권종합":
             content = render_overview_page(key, s)
         elif latest_final_df_path(s) is None:
