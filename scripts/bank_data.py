@@ -224,7 +224,8 @@ class BankData:
         # ================= 성장성·시장지위
         pf_a = self._prev_fye(asset)
         add_ratio("gr_asset", asset - pf_a, pf_a)
-        for k, v in (("asset", asset), ("loan", ln_total), ("corp", ln_corp), ("hh", ln_hh), ("dep", dp_won), ("sme", ln_sme)):
+        for k, v in (("asset", asset), ("loan", ln_total), ("corp", ln_corp), ("hh", ln_hh), ("dep", dp_won), ("sme", ln_sme),
+                     ("large", ln_large), ("sole", ln_sole), ("mort", ln_mort), ("cred", ln_cred), ("pub", ln_pub)):
             ly = v.shift(4, axis=1)
             add_ratio(f"gry_{k}", v - ly, ly)
         pf_l = self._prev_fye(ln_total)

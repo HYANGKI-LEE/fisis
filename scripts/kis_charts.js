@@ -378,6 +378,7 @@ function kisRenderCmp3(el, ser, idx) {
   sources.push({name: KIS.d.groups ? KIS.d.allLabel : '업권 전체', s: all, color: pal[0][0], width: 2.2, dash: pal[0][1]});
   groups.forEach(function(gl, gi){
     if (gl === KIS.company) return;     // 선택한 항목이 그룹이면 파란 실선으로 이미 그림
+    if (cfg.skip && cfg.skip.indexOf(gl) >= 0) return;   // 증가율처럼 값이 폭주하는 그룹(신설 인터넷은행)은 비교선에서 제외
     sources.push({name: gl, s: S[gl] || {}, color: pal[gi + 1][0], width: 2.2, dash: pal[gi + 1][1]});
   });
   sources = sources.filter(function(src){ return src.s[k]; });

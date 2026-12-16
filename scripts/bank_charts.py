@@ -164,7 +164,9 @@ TAB_TABLES = {
 }
 
 SECTION_TITLES = {
-    "key": "주요 지표 추이 (비교선: 국내은행 전체·은행 유형별)", "perf_trend": "은행별 추이", "pf": "수익성 추이 (비교선: 국내은행 전체·은행 유형별)",
+    "key": "주요 지표 추이 (비교선: 국내은행 전체·은행 유형별)",
+    "sa047_share": "여신종별 원화대출금 - 비중 추이 (원화대출금 대비, 비교선: 국내은행 전체·은행 유형별)",
+    "sa047_growth": "여신종별 원화대출금 - 증가율(YoY) 추이 (전년 동기 대비, 비교선: 국내은행 전체·은행 유형별)", "perf_trend": "은행별 추이", "pf": "수익성 추이 (비교선: 국내은행 전체·은행 유형별)",
     "ln": "여신·예수금·규모 (비교선: 국내은행 전체·은행 유형별)", "aq": "자산건전성 (회색 선: 국내은행 전체·은행 유형별)", "cp": "자본적정성 (회색 선: 국내은행 전체·은행 유형별)",
     "fd": "조달·유동성 (회색 선: 국내은행 전체·은행 유형별)", "bs": "재무상태표 (단위: 억원)", "is": "손익계산서 (단위: 억원, 당분기)",
 }
@@ -180,8 +182,10 @@ def _row_charts(rows):
     return out
 
 
-def _c(key, title, metric, unit="%", gray=True):
+def _c(key, title, metric, unit="%", gray=True, skip=None):
     extra = {"k": metric}
+    if skip:
+        extra["skip"] = skip
     if gray:
         extra["gray"] = True
     return (key, title, unit, "cmp3", extra)
@@ -191,7 +195,16 @@ def _a(key, title, metric, unit="%"):
     return (key, title, unit, "allco", {"k": metric, "pair": 1})
 
 
+SA047_ITEMS = [   # (이름, 비중 지표, 증가율 지표)
+    ("기업자금", "lm_corp", "gry_corp"), ("대기업", "lm_large", "gry_large"), ("중소기업", "lm_sme", "gry_sme"),
+    ("개인사업자(중소기업에 포함)", "lm_sole", "gry_sole"), ("가계자금", "lm_hh", "gry_hh"), ("주택담보대출", "lm_mort", "gry_mort"),
+    ("신용대출 등", "lm_cred", "gry_cred"), ("공공 및 기타자금", "lm_pub", "gry_pub"),
+]
+
 SECTIONS = {
+    "sa047_share": [_c(f"s47s_{i}", f"{n} 비중", ks, gray=False) for i, (n, ks, kg) in enumerate(SA047_ITEMS)],
+    "sa047_growth": [_c("s47g_tot", "원화대출금 전체 증가율", "gry_loan", gray=False, skip=["인터넷전문은행"])]
+                    + [_c(f"s47g_{i}", f"{n} 증가율", kg, gray=False, skip=["인터넷전문은행"]) for i, (n, ks, kg) in enumerate(SA047_ITEMS)],
     "key": [
         _c("key_roa", "ROA", "pf_roa", gray=False), _c("key_roe", "ROE", "pf_roe", gray=False), _c("key_nim", "순이자마진(NIM)", "pf_nim", gray=False),
         _c("key_cir", "판관비/영업순수익", "pf_cir", gray=False), _c("key_credit", "대손비용률", "pf_credit", gray=False), _c("key_sub", "고정이하여신비율", "aq_subr", gray=False),
@@ -281,6 +294,9 @@ ALLCO_YMAX = {"aq_subr": {"ymax": 3}, "aq_subwatchr": {"ymax": 5}, "aq_cov": {"y
               "del_sole": {"ymax": 4}, "sb_corp": {"ymax": 4}, "sb_hh": {"ymax": 3}, "aq_netsub_eq": {"ymin": -30, "ymax": 10}}
 
 CHART_NOTES = {
+    "s47s_0": "FISIS 유형별 대출채권(여신종별 원화대출금, 통계표 SA047) 기준이에요. 비중의 분모는 원화대출금(은행간 대여금 제외)이고 기업자금+가계자금+공공 및 기타자금 = 100%예요.",
+    "s47s_3": "개인사업자 대출은 FISIS에서 중소기업 대출에 포함돼 있어서, 개인사업자 비중은 중소기업 비중의 일부예요.",
+    "s47g_tot": "전년 동기 대비 증가율이에요. 은행 유형·전체의 증가율은 합산 잔액으로 계산해서 은행 간 합병·신설의 영향이 들어가요. 인터넷전문은행 유형은 잔액이 작아 증가율이 수백 %까지 나와서 이 구간 차트에서는 비교선에서 뺐어요(위에서 카카오뱅크 등을 직접 고르면 볼 수 있어요).",
     "pr_dual": "막대: 당기순이익(당분기, 좌축), 선: ROA(우축, 당분기 순이익 ×4 ÷ 총자산 분기 평잔).",
     "pf_c_core": "차트의 손익은 모두 분기 개별 금액이에요(표는 연초부터의 누계).",
     "pf_c_oth": "유가증권·외환·파생 손익 등이 들어가서 분기별 변동이 커요.",
@@ -306,9 +322,10 @@ CBAR_KEY = [
     ("pf_nonint", "비이자이익 비중", "%"), ("pf_credit", "대손비용률", "%"), ("aq_subr", "고정이하여신비율", "%"), ("aq_subwatchr", "요주의이하여신비율", "%"),
     ("aq_cov", "충당금/고정이하여신", "%"), ("del_total", "연체율", "%"), ("del_hh", "연체율 - 가계", "%"), ("del_corp", "연체율 - 기업", "%"),
     ("cp_bis", "BIS 총자본비율", "%"), ("cp_cet1", "보통주자본비율", "%"), ("cp_lev", "레버리지", "배"), ("ldr", "예대율", "%"), ("lq_lcr", "LCR", "%"),
-    ("lq_nsfr", "NSFR", "%"), ("lm_hh", "가계자금 비중", "%"), ("lm_mort", "주택담보 비중", "%"), ("lm_corp", "기업자금 비중", "%"), ("lm_sole", "개인사업자 비중", "%"),
+    ("lq_nsfr", "NSFR", "%"), ("lm_hh", "가계자금 비중", "%"), ("lm_mort", "주택담보 비중", "%"), ("lm_large", "대기업 대출 비중", "%"), ("lm_sme", "중소기업 대출 비중", "%"), ("lm_corp", "기업자금 비중", "%"), ("lm_sole", "개인사업자 비중", "%"),
     ("bs_asset", "총자산", "억원"), ("bs_equity", "자기자본", "억원"), ("ln_total", "원화대출금", "억원"), ("dp_won", "원화예수금", "억원"),
-    ("ms_asset", "총자산 점유율", "%"), ("gry_loan", "원화대출금 증가율(전년 동기)", "%"),
+    ("ms_asset", "총자산 점유율", "%"), ("gry_loan", "원화대출금 증가율(전년 동기)", "%"), ("gry_large", "대기업 대출 증가율(전년 동기)", "%"),
+    ("gry_sme", "중소기업 대출 증가율(전년 동기)", "%"), ("gry_hh", "가계대출 증가율(전년 동기)", "%"), ("gry_mort", "주택담보 증가율(전년 동기)", "%"),
 ]
 CBAR_PERF = [
     ("is_ni", "당기순이익", "억원"), ("is_core", "영업순수익", "억원"), ("is_nii", "이자이익", "억원"), ("is_fee", "수수료이익", "억원"),
@@ -445,7 +462,10 @@ def render_bodies(prefix: str, quarters: list[str], list_html: str = "") -> list
         return f'<h4>{SECTION_TITLES[name]}</h4>' + _grid(prefix, SECTIONS[name])
 
     bodies = {
-        "주요 지표": ctl + _tables("주요 지표") + _cbar(prefix, "cb_key", "은행별 지표 비교", CBAR_KEY, quarters) + sec("key"),
+        "주요 지표": (ctl + _cbar(prefix, "cb_key", "은행별 지표 비교", CBAR_KEY, quarters)
+                  + f'<h4>{SECTION_TITLES["sa047_share"]}</h4>' + _grid(prefix, SECTIONS["sa047_share"])
+                  + f'<h4>{SECTION_TITLES["sa047_growth"]}</h4>' + _grid(prefix, SECTIONS["sa047_growth"])
+                  + sec("key")),
         "최근 실적": ctl + _cbar(prefix, "cb_perf", "은행별 실적 비교", CBAR_PERF, quarters) + sec("perf_trend") + _ctable("은행별 최신 실적"),
         "수익성": ctl + _tables("수익성") + sec("pf"),
         "여신·규모": ctl + _tables("여신·규모") + sec("ln"),
