@@ -297,7 +297,16 @@ def main() -> int:
     if start > final:
         sys.exit("--start가 --final_date보다 늦어요")
     if not config.myAPIkey:
-        sys.exit("FISIS_API_KEY가 없어요 (.env 확인)")
+        env_path = os.path.join(REPO_ROOT, ".env")
+        names = []
+        if os.path.isfile(env_path):
+            with open(env_path, encoding="utf-8-sig", errors="replace") as f:
+                names = [ln.split("=", 1)[0].strip() for ln in f if "=" in ln and not ln.lstrip().startswith("#")]
+        sys.exit("FISIS_API_KEY가 비어 있어요.\n"
+                 f"  .env 위치: {env_path} ({'있음' if os.path.isfile(env_path) else '없음'})\n"
+                 f"  .env 안의 변수 이름: {names if names else '(없음)'}\n"
+                 f"  실행 폴더: {os.getcwd()}\n"
+                 "  .env에 FISIS_API_KEY=키값 한 줄이 이 폴더에 있어야 해요. 키 값은 화면에 출력하지 않아요.")
     today_ym = datetime.date.today().year * 100 + datetime.date.today().month
     if final > today_ym:
         say(f"주의: final_date {final}이 오늘({today_ym})보다 미래예요. FISIS에 없는 분기는 비어서 들어와요.")

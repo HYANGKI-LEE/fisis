@@ -1,24 +1,31 @@
 import os
 
 
-def _load_env():
-    """.env를 읽어 환경변수에 넣는다. python-dotenv가 있으면 그걸 쓰고, 없으면 직접 읽는다(KEY=VALUE 형식)."""
-    try:
-        from dotenv import load_dotenv
-        load_dotenv()
-        return
-    except ImportError:
-        pass
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env')
-    if not os.path.isfile(path):
-        return
+def _read_env_file(path):
+    """.env를 직접 읽는다(KEY=VALUE). 메모장 등이 붙이는 UTF-8 BOM, 'export ' 접두어, 따옴표를 처리."""
     with open(path, encoding='utf-8-sig') as f:
         for line in f:
             line = line.strip()
             if not line or line.startswith('#') or '=' not in line:
                 continue
             key, value = line.split('=', 1)
-            os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+            key = key.strip()
+            if key.startswith('export '):
+                key = key[len('export '):].strip()
+            os.environ.setdefault(key, value.strip().strip('"').strip("'"))
+
+
+def _load_env():
+    """.env를 읽어 환경변수에 넣는다. python-dotenv가 있으면 먼저 쓰고, 없거나 키가 안 채워지면 직접 읽는다."""
+    try:
+        from dotenv import load_dotenv
+        load_dotenv()
+    except ImportError:
+        pass
+    if not os.environ.get('FISIS_API_KEY'):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env')
+        if os.path.isfile(path):
+            _read_env_file(path)
 
 
 _load_env()
