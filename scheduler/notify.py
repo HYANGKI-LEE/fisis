@@ -66,6 +66,11 @@ def setup() -> int:
         print(f"토큰 확인 실패: {type(e).__name__} (HTTP 404면 토큰이 틀린 거예요). 길이={len(token)}")
         return 1
     print(f"봇 확인됨: @{me['result']['username']}")
+    if os.environ.get("FISIS_TELEGRAM_CHAT_ID", "").strip():
+        print("채팅 ID가 .env에 이미 있어요 - 시험 메시지만 보내요.")
+        ok = send_telegram("✅ 데이터 알리미 연결 테스트")
+        print("시험 메시지 전송:", "성공" if ok else "실패 (채팅 ID가 틀렸거나, 봇 대화창에서 /start를 안 눌렀을 수 있어요)")
+        return 0 if ok else 1
     chats = {}
     try:
         hook = _api("getWebhookInfo", token).get("result", {}).get("url", "")
