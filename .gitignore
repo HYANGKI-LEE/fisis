@@ -25,3 +25,6 @@ scheduler/logs/
 data/*.xlsx
 # update.py --full 이 만드는 중간 산출물 백업
 output/_backup_intermediate/
+
+# 한국은행 금융안정보고서 원본 엑셀·DB (용량이 커서 로컬 전용, scripts/bok_fsr_db.py로 다시 만들 수 있음)
+bok_fsr/

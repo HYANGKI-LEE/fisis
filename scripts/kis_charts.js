@@ -137,6 +137,7 @@ function kisRenderVisible() {
     if (el.dataset.multi) { kisRenderMulti(el, ser, idx); return; }
     if (el.dataset.scatter) { kisRenderScatter(el, idx); return; }
     if (el.dataset.allco) { kisRenderAllco(el, ser, idx); return; }
+    if (el.dataset.rates) { kisRenderRates(el, ser, idx); return; }
     if (el.dataset.cmp3) { kisRenderCmp3(el, ser, idx); return; }
     if (el.dataset.cmp3m) { kisRenderCmp3m(el, ser, idx); return; }
     if (el.dataset.buf) { kisRenderBuf(el, ser, idx); return; }
@@ -362,6 +363,44 @@ function kisStickyOffset() {
   kisRoot().querySelectorAll('.kis-controls').forEach(function(c){ c.style.top = top + 'px'; });
 }
 window.addEventListener('resize', function(){ if (KIS) kisStickyOffset(); });
+
+// 일별 시장금리(기준금리·국고채 3년, ECOS) + 분기 NIM(선택 은행·국내은행 전체)을 한 축에 겹쳐 그림
+function kisRenderRates(el, ser, idx) {
+  var cfg = JSON.parse(el.dataset.rates), R = KIS.d.rates, Q = KIS.d.quarters;
+  if (!R || !R.d || !idx.length) { emptyChartMsg(el.id, '금리 데이터가 없어요.'); return; }
+  var qEnd = function(q){ var m = /^(\d{4})\.Q(\d)$/.exec(q), y = +m[1], k = +m[2];
+    var d = new Date(Date.UTC(y, k * 3, 0)); return d.toISOString().slice(0, 10); };
+  var qStart = function(q){ var m = /^(\d{4})\.Q(\d)$/.exec(q), y = +m[1], k = +m[2];
+    return new Date(Date.UTC(y, (k - 1) * 3, 1)).toISOString().slice(0, 10); };
+  var d0 = qStart(Q[idx[0]]), d1 = qEnd(Q[idx[idx.length - 1]]);
+  var lo = 0, hi = R.d.length;
+  while (lo < hi && R.d[lo] < d0) lo++;
+  while (hi > lo && R.d[hi - 1] > d1) hi--;
+  var x = R.d.slice(lo, hi);
+  var traces = [
+    {x: x, y: R.base.slice(lo, hi), type: 'scatter', mode: 'lines', name: '기준금리', line: {color: '#E8312F', width: 2.2, shape: 'hv'},
+     hovertemplate: '%{x}<br>기준금리 %{y:.2f}%<extra></extra>'},
+    {x: x, y: R.ktb3.slice(lo, hi), type: 'scatter', mode: 'lines', name: '국고채 3년', line: {color: '#2B2D6E', width: 1.4},
+     hovertemplate: '%{x}<br>국고채 3년 %{y:.2f}%<extra></extra>'}
+  ];
+  var add = function(name, s, color, dash, width) {
+    if (!s || !s[cfg.k]) return;
+    var xs = [], ys = [];
+    idx.forEach(function(i){ var v = s[cfg.k][i]; if (v !== null && v !== undefined) { xs.push(qEnd(Q[i])); ys.push(v); } });
+    if (!xs.length) return;
+    traces.push({x: xs, y: ys, type: 'scatter', mode: 'lines+markers', name: name, connectgaps: true, marker: {size: 5},
+                 line: {color: color, width: width, dash: dash}, hovertemplate: '%{x}<br>' + name + ' %{y:.2f}%<extra></extra>'});
+  };
+  var S = KIS.d.series;
+  var isAll = KIS.company === KIS.d.allLabel;
+  if (!isAll) add(kisShort(KIS.company) + ' ' + cfg.n, S[KIS.company], '#2980B9', 'solid', 2.8);
+  add(KIS.d.allLabel + ' ' + cfg.n, S[KIS.d.allLabel], isAll ? '#2980B9' : '#666666', isAll ? 'solid' : 'dot', isAll ? 2.8 : 2.2);
+  plotReact(el.id, traces, {
+    height: 460, margin: {t: 95, b: 50, l: 55, r: 15}, title: kisTitle(el), hovermode: 'x unified',
+    xaxis: {type: 'date', range: [d0, d1], tickfont: {size: 10}, hoverformat: '%Y-%m-%d'},
+    yaxis: {ticksuffix: '%', rangemode: 'tozero'}, legend: {orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom', font: {size: 11}}
+  }, {displaylogo: false, responsive: true});
+}
 
 // 선택 회사 vs 업권 전체 vs 신평사 유효등급 보유사 비교 추이
 function kisRenderCmp3(el, ser, idx) {

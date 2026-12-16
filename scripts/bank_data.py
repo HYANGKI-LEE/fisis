@@ -383,7 +383,17 @@ def build_list_rows():
 def build_bank_payload() -> dict | None:
     if latest_final_df_path(SECTOR) is None:
         return None
-    return BankData().payload()
+    payload = BankData().payload()
+    payload["rates"] = load_rates()
+    return payload
+
+
+def load_rates() -> dict:
+    """data/ecos_rates.csv(한국은행 ECOS 일별 기준금리·국고채 3년)를 차트용 배열로. 키가 있으면 먼저 이어받아 최신으로 맞춘다."""
+    import ecos_rates
+    ecos_rates.refresh()
+    rows = ecos_rates.load()
+    return {"d": [r["date"] for r in rows], "base": [r["base"] for r in rows], "ktb3": [r["ktb3"] for r in rows]}
 
 
 if __name__ == "__main__":

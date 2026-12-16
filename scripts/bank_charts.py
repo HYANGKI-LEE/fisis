@@ -165,6 +165,7 @@ TAB_TABLES = {
 
 SECTION_TITLES = {
     "key": "주요 지표 추이 (비교선: 국내은행 전체·은행 유형별)",
+    "rates": "시장금리와 은행 NIM",
     "sa047_share": "여신종별 원화대출금 - 비중 추이 (원화대출금 대비, 비교선: 국내은행 전체·은행 유형별)",
     "sa047_growth": "여신종별 원화대출금 - 증가율(YoY) 추이 (전년 동기 대비, 비교선: 국내은행 전체·은행 유형별)", "perf_trend": "은행별 추이", "pf": "수익성 추이 (비교선: 국내은행 전체·은행 유형별)",
     "ln": "여신·예수금·규모 (비교선: 국내은행 전체·은행 유형별)", "aq": "자산건전성 (회색 선: 국내은행 전체·은행 유형별)", "cp": "자본적정성 (회색 선: 국내은행 전체·은행 유형별)",
@@ -201,7 +202,11 @@ SA047_ITEMS = [   # (이름, 비중 지표, 증가율 지표)
     ("신용대출 등", "lm_cred", "gry_cred"), ("공공 및 기타자금", "lm_pub", "gry_pub"),
 ]
 
+RATES_NOTE = ("금리는 한국은행 ECOS의 일별 자료(기준금리, 시장금리 국고채 3년)이고, NIM은 FISIS 분기 값(평잔 가중평균 합산)이라 분기말 날짜에 점으로 찍었어요. "
+              "FISIS의 NIM은 2019년까지는 연 1회(12월 결산)만 있고 2020년부터 분기별로 나오며, 2024년 1~3분기와 2025년 1분기는 비어 있어서 그 구간은 점 사이를 이어 그렸어요. 기간 버튼을 바꾸면 금리도 같은 기간으로 잘려요. 위에서 은행을 고르면 그 은행 NIM이 파란 선, 국내은행 전체가 회색 점선이에요.")
+
 SECTIONS = {
+    "rates": [("rt_nim", "기준금리·국고채 3년(일별)과 은행 NIM(분기)", "%", "rates", {"k": "pf_nim", "n": "NIM"})],
     "sa047_share": [_c(f"s47s_{i}", f"{n} 비중", ks, gray=False) for i, (n, ks, kg) in enumerate(SA047_ITEMS)],
     "sa047_growth": [_c("s47g_tot", "원화대출금 전체 증가율", "gry_loan", gray=False, skip=["인터넷전문은행"])]
                     + [_c(f"s47g_{i}", f"{n} 증가율", kg, gray=False, skip=["인터넷전문은행"]) for i, (n, ks, kg) in enumerate(SA047_ITEMS)],
@@ -294,6 +299,7 @@ ALLCO_YMAX = {"aq_subr": {"ymax": 3}, "aq_subwatchr": {"ymax": 5}, "aq_cov": {"y
               "del_sole": {"ymax": 4}, "sb_corp": {"ymax": 4}, "sb_hh": {"ymax": 3}, "aq_netsub_eq": {"ymin": -30, "ymax": 10}}
 
 CHART_NOTES = {
+    "rt_nim": RATES_NOTE,
     "s47s_0": "FISIS 유형별 대출채권(여신종별 원화대출금, 통계표 SA047) 기준이에요. 비중의 분모는 원화대출금(은행간 대여금 제외)이고 기업자금+가계자금+공공 및 기타자금 = 100%예요.",
     "s47s_3": "개인사업자 대출은 FISIS에서 중소기업 대출에 포함돼 있어서, 개인사업자 비중은 중소기업 비중의 일부예요.",
     "s47g_tot": "전년 동기 대비 증가율이에요. 은행 유형·전체의 증가율은 합산 잔액으로 계산해서 은행 간 합병·신설의 영향이 들어가요. 인터넷전문은행 유형은 잔액이 작아 증가율이 수백 %까지 나와서 이 구간 차트에서는 비교선에서 뺐어요(위에서 카카오뱅크 등을 직접 고르면 볼 수 있어요).",
@@ -371,7 +377,7 @@ def render_controls() -> str:
 
 def _cell(prefix, key, name, unit, kind, extra):
     attrs = ""
-    if kind in ("dual", "cmp3", "cmp3m", "stackj", "scatter", "allco"):
+    if kind in ("dual", "cmp3", "cmp3m", "stackj", "scatter", "allco", "rates"):
         attrs = f" data-{kind}='{json.dumps(extra, ensure_ascii=False)}'"
     elif kind in ("multi", "stack"):
         spec = [{"k": k, "n": n, "c": c} for k, n, c in extra]
@@ -463,6 +469,7 @@ def render_bodies(prefix: str, quarters: list[str], list_html: str = "") -> list
 
     bodies = {
         "주요 지표": (ctl + _cbar(prefix, "cb_key", "은행별 지표 비교", CBAR_KEY, quarters)
+                  + f'<h4>{SECTION_TITLES["rates"]}</h4>' + _grid(prefix, SECTIONS["rates"], cols=1)
                   + f'<h4>{SECTION_TITLES["sa047_share"]}</h4>' + _grid(prefix, SECTIONS["sa047_share"])
                   + f'<h4>{SECTION_TITLES["sa047_growth"]}</h4>' + _grid(prefix, SECTIONS["sa047_growth"])
                   + sec("key")),
