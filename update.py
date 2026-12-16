@@ -52,9 +52,10 @@ import config  # noqa: E402
 import fisis_getter  # noqa: E402
 from config import Div_dict, display_cols, smlDiv_dict  # noqa: E402
 from dashboard.loader import latest_final_df_path  # noqa: E402
+from scheduler.incremental_merge import merge_into_final_df  # noqa: E402
 from scheduler.auto_update import (  # noqa: E402
     BIG_SECTOR_COMPANIES, HEAVY_STEP_SLOTS, INITIAL_SHARDS_BIG, INITIAL_START, SectorLogger, _safe_print,
-    compress_if_large, existing_max_period, initial_chunks, run_step, sector_lrgdiv_code,
+    compress_if_large, existing_max_period, initial_chunks, next_quarter_label, run_step, sector_lrgdiv_code,
 )
 
 OUTPUT_DIR = os.path.join(REPO_ROOT, "output")
@@ -218,7 +219,7 @@ def compare_final(old_path: str, new_path: str, logger: SectorLogger) -> list[st
 
 
 # ------------------------------------------------------------------ 업권별 재구축
-def rebuild_sector(sector: str, folder: str, start: int, final: int, backup_root: str) -> dict:
+def rebuild_sector(sector: str, folder: str, start: int, final: int, backup_root: str, full: bool = True) -> dict:
     logger = SectorLogger(sector)
     result = {"sector": sector, "ok": False, "new_path": None, "report": [], "error": None}
     try:
@@ -228,10 +229,22 @@ def rebuild_sector(sector: str, folder: str, start: int, final: int, backup_root
         if existing is not None and final < existing:
             raise RuntimeError(f"기존 최신 분기({existing})보다 이른 final_date({final})라서 중단")
 
+        incremental = (not full) and existing is not None
+        if not full and existing is None:
+            logger.log("기존 final_df가 없어서 증분이 불가능 - 전체 수집으로 진행")
+        if incremental:
+            if existing >= final:
+                logger.log(f"[{sector}] 이미 {existing}까지 있음 (>= {final}) - 건너뜀")
+                result.update(ok=True, skipped=True, new_path=latest_final_df_path(sector), last=str(existing))
+                return result
+            start = next_quarter_label(existing)
+
         chunks = initial_chunks(start, final)
+        if incremental and len(chunks) > 1:
+            raise RuntimeError(f"증분 구간 {start}~{final}이 40분기를 넘어요 - --full로 실행하세요")
         chunk_names = {f"{s}_{e}" for s, e in chunks}
         plan = sector_plan(lrgDiv)
-        logger.log(f"재구축 시작: {start}~{final}, 구간 {chunks}, 회사 {plan['companies']}개, 통계표 {plan['tables']}개, 병렬 {plan['shards']}개")
+        logger.log(f"{'증분 갱신' if incremental else '재구축'} 시작: {start}~{final}, 구간 {chunks}, 회사 {plan['companies']}개, 통계표 {plan['tables']}개, 병렬 {plan['shards']}개")
 
         prepare_intermediates(folder, chunk_names, backup_root, logger)
         old_copy = backup_old_final(sector, backup_root, logger)
@@ -257,11 +270,16 @@ def rebuild_sector(sector: str, folder: str, start: int, final: int, backup_root
         with HEAVY_STEP_SLOTS:
             if not run_step([sys.executable, "process.py", "--lrgDiv_", lrgDiv], logger):
                 raise RuntimeError("process.py 실패")
-            if not run_step([sys.executable, "merge.py", "--lrgDiv_", lrgDiv], logger):
-                raise RuntimeError("merge.py 실패")
-            new_path = newest_final_file(folder)
-            if new_path is None:
-                raise RuntimeError("merge.py 후에도 final_df가 없음")
+            if incremental:
+                new_path = merge_into_final_df(sector, lrgDiv, lrgDivNm)  # 기존 final_df에 새 분기 열만 추가(과거 값은 그대로)
+                if new_path is None:
+                    raise RuntimeError("새 분기 데이터가 없음 (FISIS에 아직 공시되지 않았을 수 있어요)")
+            else:
+                if not run_step([sys.executable, "merge.py", "--lrgDiv_", lrgDiv], logger):
+                    raise RuntimeError("merge.py 실패")
+                new_path = newest_final_file(folder)
+                if new_path is None:
+                    raise RuntimeError("merge.py 후에도 final_df가 없음")
             new_path = compress_if_large(new_path, logger)
             if old_copy:
                 try:
@@ -271,7 +289,7 @@ def rebuild_sector(sector: str, folder: str, start: int, final: int, backup_root
 
         got = re.search(r"_(\d{6})\.csv", os.path.basename(new_path)).group(1)
         size_mb = os.path.getsize(new_path) / 1024 / 1024
-        logger.log(f"[{sector}] 재구축 완료: {new_path} ({size_mb:.1f}MB, 반영된 마지막 분기 {got})")
+        logger.log(f"[{sector}] {'증분 갱신' if incremental else '재구축'} 완료: {new_path} ({size_mb:.1f}MB, 반영된 마지막 분기 {got})")
         if int(got) < final:
             result["report"].append(f"주의: 요청한 {final}이 아니라 {got}까지만 반영됨 (FISIS에 아직 없는 분기일 수 있어요)")
         result.update(ok=True, new_path=new_path, last=got)
@@ -285,9 +303,10 @@ def rebuild_sector(sector: str, folder: str, start: int, final: int, backup_root
 
 # ------------------------------------------------------------------ main
 def main() -> int:
-    ap = argparse.ArgumentParser(description="전 업권 일괄 재수집 (첫 데이터부터 final_date까지)")
+    ap = argparse.ArgumentParser(description="전 업권 일괄 업데이트 (기본: 새 분기만 받아 기존 final_df에 추가 / --full: 첫 데이터부터 전부 다시)")
     ap.add_argument("--final_date", required=True, help="마지막 분기 YYYYMM (예: 202609)")
-    ap.add_argument("--start", default=str(INITIAL_START), help=f"시작 분기 YYYYMM (기본 {INITIAL_START})")
+    ap.add_argument("--full", action="store_true", help="증분 대신 첫 데이터부터 전부 다시 수집해 final_df를 새로 만듦 (오래 걸림)")
+    ap.add_argument("--start", default=str(INITIAL_START), help=f"--full일 때 시작 분기 YYYYMM (기본 {INITIAL_START})")
     ap.add_argument("--only", nargs="*", help="지정한 업권만 (예: 국내은행 증권사)")
     ap.add_argument("--dry-run", action="store_true", help="수집 없이 계획만 출력")
     args = ap.parse_args()
@@ -313,7 +332,8 @@ def main() -> int:
 
     sectors = discover_sectors(args.only)
     chunks = initial_chunks(start, final)
-    say(f"=== FISIS 전 업권 재구축: {start} ~ {final}, 구간 {chunks}{' [dry-run]' if args.dry_run else ''} ===")
+    mode = "전체 재구축" if args.full else "증분 갱신(새 분기만)"
+    say(f"=== FISIS 전 업권 {mode}: ~{final}{' [dry-run]' if args.dry_run else ''} ===")
     say(f"대상 업권 {len(sectors)}개: {', '.join(sectors)}")
 
     if args.dry_run:
@@ -324,10 +344,18 @@ def main() -> int:
             except Exception as e:  # noqa: BLE001
                 say(f"  {sector}: 조회 실패 ({e})")
                 continue
-            calls = plan["companies"] * plan["tables"] * len(chunks)
-            hours = estimate_hours(plan, len(chunks))
+            n_chunks, note = len(chunks), ""
+            if not args.full:
+                ex_p = existing_max_period(sector) if sector in _final_df_sectors() else None
+                if ex_p is not None:
+                    if ex_p >= final:
+                        say(f"  {sector}: 이미 {ex_p}까지 있음 - 건너뜀")
+                        continue
+                    n_chunks, note = 1, f" (기존 {ex_p} 이후 새 분기만)"
+            calls = plan["companies"] * plan["tables"] * n_chunks
+            hours = estimate_hours(plan, n_chunks)
             total_h = max(total_h, hours)
-            say(f"  {sector}: 회사 {plan['companies']}개 x 통계표 {plan['tables']}개 x 구간 {len(chunks)}개 = API {calls:,}회, 병렬 {plan['shards']}개, 예상 약 {hours:.1f}시간")
+            say(f"  {sector}: 회사 {plan['companies']}개 x 통계표 {plan['tables']}개 x 구간 {n_chunks}개 = API {calls:,}회, 병렬 {plan['shards']}개, 예상 약 {hours:.1f}시간{note}")
         say(f"업권을 동시에 돌리므로 전체 예상 시간은 가장 오래 걸리는 업권 기준 약 {total_h:.1f}시간 (API 지연에 따라 달라짐)")
         return 0
 
@@ -335,19 +363,20 @@ def main() -> int:
     say(f"백업 폴더: {backup_root}")
     results = []
     with ThreadPoolExecutor(max_workers=len(sectors)) as ex:
-        futs = {ex.submit(rebuild_sector, s, f, start, final, backup_root): s for s, f in sectors.items()}
+        futs = {ex.submit(rebuild_sector, s, f, start, final, backup_root, args.full): s for s, f in sectors.items()}
         for fut in as_completed(futs):
             r = fut.result()
             results.append(r)
             say(f"[{r['sector']}] {'완료' if r['ok'] else '실패: ' + str(r['error'])}")
 
     ok_sectors = {r["sector"] for r in results if r["ok"]}
-    if ok_sectors:
+    changed_sectors = {r["sector"] for r in results if r["ok"] and not r.get("skipped")}
+    if changed_sectors:
         say("=== 보험사/캐피탈사 합산본(cross_append) 생성 ===")
         logger = SectorLogger("cross_append")
         for cat, parts in CROSS_APPEND.items():
             need = set(parts)
-            if not (need & ok_sectors):
+            if not (need & changed_sectors):
                 continue
             if need - ok_sectors:
                 say(f"  {cat}: {sorted(need - ok_sectors)} 업권이 이번에 갱신되지 않아 예전 final_df와 섞일 수 있어요")
@@ -356,7 +385,9 @@ def main() -> int:
 
     say("\n=== 결과 요약 ===")
     for r in sorted(results, key=lambda r: r["sector"]):
-        if r["ok"]:
+        if r.get("skipped"):
+            say(f"[건너뜀] {r['sector']}: 이미 {r['last']}까지 있음")
+        elif r["ok"]:
             say(f"[성공] {r['sector']}: {os.path.relpath(r['new_path'], REPO_ROOT)}")
             for ln in r["report"]:
                 say("    " + ln)
