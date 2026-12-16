@@ -138,6 +138,7 @@ function kisRenderVisible() {
     if (el.dataset.scatter) { kisRenderScatter(el, idx); return; }
     if (el.dataset.allco) { kisRenderAllco(el, ser, idx); return; }
     if (el.dataset.rates) { kisRenderRates(el, ser, idx); return; }
+    if (el.dataset.rspread) { kisRenderRspread(el, ser, idx); return; }
     if (el.dataset.cmp3) { kisRenderCmp3(el, ser, idx); return; }
     if (el.dataset.cmp3m) { kisRenderCmp3m(el, ser, idx); return; }
     if (el.dataset.buf) { kisRenderBuf(el, ser, idx); return; }
@@ -401,6 +402,32 @@ function kisRenderRates(el, ser, idx) {
     yaxis: {ticksuffix: '%', rangemode: 'tozero', title: {text: '금리 (좌)', font: {size: 11, color: '#555'}}},
     yaxis2: {overlaying: 'y', side: 'right', ticksuffix: '%', showgrid: false, title: {text: cfg.n + ' (우)', font: {size: 11, color: '#2980B9'}}, tickfont: {color: '#2980B9'}},
     legend: {orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom', font: {size: 11}}
+  }, {displaylogo: false, responsive: true});
+}
+
+// 두 금리(꺾은선: 대출·예수금 평균이자율)와 그 차이(막대: 예대금리차)를 한 축에 그림
+function kisRenderRspread(el, ser, idx) {
+  var cfg = JSON.parse(el.dataset.rspread), a = ser[cfg.a.k], b = ser[cfg.b.k];
+  if (!a || !b) { emptyChartMsg(el.id, '데이터가 없어요.'); return; }
+  var ok = function(v){ return v !== null && v !== undefined && v === v; };
+  var firstOk = 0;
+  while (firstOk < idx.length && !(ok(a[idx[firstOk]]) && ok(b[idx[firstOk]]))) firstOk++;
+  if (firstOk >= idx.length) { emptyChartMsg(el.id, '이 기간엔 데이터가 없어요.'); return; }
+  var idxC = idx.slice(firstOk);
+  var x = idxC.map(function(i){ return KIS.d.quarters[i]; });
+  var ya = idxC.map(function(i){ return ok(a[i]) ? a[i] : null; });
+  var yb = idxC.map(function(i){ return ok(b[i]) ? b[i] : null; });
+  var diff = idxC.map(function(i){ return (ok(a[i]) && ok(b[i])) ? a[i] - b[i] : null; });
+  var traces = [
+    {x: x, y: diff, type: 'bar', name: cfg.bar.n, marker: {color: cfg.bar.c}, hovertemplate: '%{x}<br>' + cfg.bar.n + ' %{y:.2f}%p<extra></extra>'},
+    {x: x, y: ya, type: 'scatter', mode: 'lines', name: cfg.a.n, connectgaps: true, line: {color: cfg.a.c, width: 2.6},
+     hovertemplate: '%{x}<br>' + cfg.a.n + ' %{y:.2f}%<extra></extra>'},
+    {x: x, y: yb, type: 'scatter', mode: 'lines', name: cfg.b.n, connectgaps: true, line: {color: cfg.b.c, width: 2.6},
+     hovertemplate: '%{x}<br>' + cfg.b.n + ' %{y:.2f}%<extra></extra>'}
+  ];
+  plotReact(el.id, traces, {
+    height: 430, margin: {t: 95, b: 60, l: 55, r: 15}, title: kisTitle(el), barmode: 'overlay', xaxis: kisXAxis(x.length),
+    yaxis: {ticksuffix: '%', rangemode: 'tozero'}, legend: {orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom', font: {size: 11}}
   }, {displaylogo: false, responsive: true});
 }
 

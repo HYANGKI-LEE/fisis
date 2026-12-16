@@ -166,6 +166,8 @@ TAB_TABLES = {
 SECTION_TITLES = {
     "key": "주요 지표 추이 (비교선: 국내은행 전체·은행 유형별)",
     "rates": "시장금리와 은행 NIM",
+    "spread": "대출·예수금 이자율과 예대금리차",
+    "pf3": "수익성 지표 추이 (비교선: 국내은행 전체·은행 유형별)",
     "sa047_share": "여신종별 원화대출금 - 비중 추이 (원화대출금 대비, 비교선: 국내은행 전체·은행 유형별)",
     "sa047_growth": "여신종별 원화대출금 - 증가율(YoY) 추이 (전년 동기 대비, 비교선: 국내은행 전체·은행 유형별)", "perf_trend": "은행별 추이", "pf": "당기순이익 분해",
     "ln": "여신·예수금·규모 (비교선: 국내은행 전체·은행 유형별)", "aq": "자산건전성 (회색 선: 국내은행 전체·은행 유형별)", "cp": "자본적정성 (회색 선: 국내은행 전체·은행 유형별)",
@@ -206,6 +208,12 @@ RATES_NOTE = ("금리는 한국은행 ECOS의 일별 자료(기준금리, 시장
               "FISIS의 NIM은 2019년까지는 연 1회(12월 결산)만 있고 2020년부터 분기별로 나오며, 2024년 1~3분기와 2025년 1분기는 비어 있어서 그 구간은 점 사이를 이어 그렸어요. 기간 버튼을 바꾸면 금리도 같은 기간으로 잘려요. NIM은 변동이 작아서 오른쪽 축(파란 눈금)으로 그렸어요. 위에서 은행을 고르면 그 은행 NIM이 파란 선, 국내은행 전체가 회색 선이에요.")
 
 SECTIONS = {
+    "pf3": [_c("pf_c_nim", "순이자마진(NIM)", "pf_nim", gray=False),
+            _c("pf_c_cir", "영업경비/영업순수익", "pf_cir", gray=False),
+            _c("pf_c_roa", "ROA (최근 4분기 누적)", "pf_roa_4", gray=False)],
+    "spread": [("rt_spread", "원화대출·예수금 평균이자율과 예대금리차(분기)", "%", "rspread", {
+        "a": {"k": "pf_lend", "n": "원화대출채권 평균이자율", "c": "#E8312F"}, "b": {"k": "pf_depr", "n": "원화예수금 평균이자율", "c": "#2B2D6E"},
+        "bar": {"n": "예대금리차(대출-예수금)", "c": "#BFD7EA"}})],
     "rates": [("rt_nim", "기준금리·국고채 3년(일별)과 은행 NIM(분기)", "%", "rates", {"k": "pf_nim", "n": "NIM"})],
     "sa047_share": [_c(f"s47s_{i}", f"{n} 비중", ks, gray=False) for i, (n, ks, kg) in enumerate(SA047_ITEMS)],
     "sa047_growth": [_c("s47g_tot", "원화대출금 전체 증가율", "gry_loan", gray=False, skip=["인터넷전문은행"])]
@@ -291,6 +299,11 @@ ALLCO_YMAX = {"aq_subr": {"ymax": 3}, "aq_subwatchr": {"ymax": 5}, "aq_cov": {"y
 
 CHART_NOTES = {
     "rt_nim": RATES_NOTE,
+    "pf_c_nim": "FISIS 수익성 표의 명목순이자마진(이자순이익/이자수익자산, 평잔 가중평균 합산)이에요. 2019년까지는 연 1회(12월)만 있어서 그 구간은 점 사이를 이어 그렸고, 2024년 1~3분기와 2025년 1분기는 FISIS 값이 비어 있어요.",
+    "pf_c_cir": "판관비 ÷ 영업순수익이고 연초부터 해당 분기까지의 누계 기준이에요(영업순수익 = 이자이익+수수료이익+기타 비이자이익). 낮을수록 효율적이에요.",
+    "pf_c_roa": "최근 4분기 당기순이익 ÷ 총자산(5개 분기말 평균)이에요. 분기마다 연초 누계로 다시 시작하는 값보다 계절성이 없어서 추이를 보기 좋아요.",
+    "rt_spread": "FISIS 수익성 표의 원화대출채권 평균이자율·원화예수금 평균이자율(분기 값, 평잔 기준)이에요. 막대는 두 값의 차이(대출-예수금)라서, FISIS가 따로 공시하는 원화예대금리차와는 "
+                 "합산 가중치 차이로 0.1%p 안팎 다를 수 있어요. 위에서 은행을 고르면 그 은행 값이 나와요.",
     "s47s_0": "FISIS 유형별 대출채권(여신종별 원화대출금, 통계표 SA047) 기준이에요. 비중의 분모는 원화대출금(은행간 대여금 제외)이고 기업자금+가계자금+공공 및 기타자금 = 100%예요.",
     "s47s_3": "개인사업자 대출은 FISIS에서 중소기업 대출에 포함돼 있어서, 개인사업자 비중은 중소기업 비중의 일부예요.",
     "s47g_tot": "전년 동기 대비 증가율이에요. 은행 유형·전체의 증가율은 합산 잔액으로 계산해서 은행 간 합병·신설의 영향이 들어가요. 인터넷전문은행 유형은 잔액이 작아 증가율이 수백 %까지 나와서 이 구간 차트에서는 비교선에서 뺐어요(위에서 카카오뱅크 등을 직접 고르면 볼 수 있어요).",
@@ -364,7 +377,7 @@ def render_controls() -> str:
 
 def _cell(prefix, key, name, unit, kind, extra):
     attrs = ""
-    if kind in ("dual", "cmp3", "cmp3m", "stackj", "scatter", "allco", "rates"):
+    if kind in ("dual", "cmp3", "cmp3m", "stackj", "scatter", "allco", "rates", "rspread"):
         attrs = f" data-{kind}='{json.dumps(extra, ensure_ascii=False)}'"
     elif kind in ("multi", "stack"):
         spec = [{"k": k, "n": n, "c": c} for k, n, c in extra]
@@ -461,7 +474,9 @@ def render_bodies(prefix: str, quarters: list[str], list_html: str = "") -> list
                   + sec("key")),
         "최근 실적": ctl + _cbar(prefix, "cb_perf", "은행별 실적 비교", CBAR_PERF, quarters) + sec("perf_trend") + _ctable("은행별 최신 실적"),
         "수익성": (ctl + f'<h4>{SECTION_TITLES["rates"]}</h4>' + _grid(prefix, SECTIONS["rates"], cols=1)
-                 + f'<h4>{SECTION_TITLES["pf"]}</h4>' + _grid(prefix, SECTIONS["pf"], cols=1) + _tables("수익성")),
+                 + f'<h4>{SECTION_TITLES["spread"]}</h4>' + _grid(prefix, SECTIONS["spread"], cols=1)
+                 + f'<h4>{SECTION_TITLES["pf"]}</h4>' + _grid(prefix, SECTIONS["pf"], cols=1)
+                 + f'<h4>{SECTION_TITLES["pf3"]}</h4>' + _grid(prefix, SECTIONS["pf3"])),
         "여신·규모": ctl + _tables("여신·규모") + sec("ln"),
         "자산건전성": ctl + _tables("자산건전성") + sec("aq"),
         "자본적정성": ctl + _tables("자본적정성") + sec("cp"),
