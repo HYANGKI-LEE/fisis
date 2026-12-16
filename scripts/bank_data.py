@@ -266,6 +266,7 @@ class BankData:
         add_rate("pf_lend", p("B1"), w_loan)         # 원화대출채권 평균이자율
         add_rate("pf_depr", p("B2"), w_dep)          # 원화예수금 평균이자율
         add_rate("pf_spread", p("B"), w_loan)        # 원화예대금리차
+        add_rate("pf_ldiff", p("B1") - p("B2"), w_loan)  # 대출채권 평균이자율 - 예수금 평균이자율 (위 두 선의 차이)
 
         # ================= 자산건전성 (SA015 / SA042 / SA040 / SA041)
         h = lambda c: g("SA015", c)
