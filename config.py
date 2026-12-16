@@ -1,7 +1,27 @@
 import os
-from dotenv import load_dotenv
 
-load_dotenv()
+
+def _load_env():
+    """.env를 읽어 환경변수에 넣는다. python-dotenv가 있으면 그걸 쓰고, 없으면 직접 읽는다(KEY=VALUE 형식)."""
+    try:
+        from dotenv import load_dotenv
+        load_dotenv()
+        return
+    except ImportError:
+        pass
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env')
+    if not os.path.isfile(path):
+        return
+    with open(path, encoding='utf-8-sig') as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith('#') or '=' not in line:
+                continue
+            key, value = line.split('=', 1)
+            os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+_load_env()
 
 myAPIkey = os.environ.get('FISIS_API_KEY', '')
 user_agent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
