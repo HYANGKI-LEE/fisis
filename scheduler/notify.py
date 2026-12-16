@@ -41,3 +41,53 @@ def send_telegram(text: str) -> bool:
 
 def notify_updated(lines: list[str]) -> bool:
     return send_telegram("✅ FISIS 데이터 업데이트 완료\n" + "\n".join(lines))
+
+
+def _api(method: str, token: str) -> dict:
+    with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/{method}", timeout=15) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def setup() -> int:
+    """.env의 토큰으로 봇을 확인하고, 봇에게 보낸 메시지에서 채팅 ID를 찾아 .env에 저장한다. (토큰은 출력하지 않음)"""
+    _load_env()
+    token = os.environ.get("FISIS_TELEGRAM_BOT_TOKEN", "").strip()
+    if not token:
+        print(".env에 FISIS_TELEGRAM_BOT_TOKEN= 줄이 없어요.")
+        return 1
+    problems = [n for n, bad in (("공백", any(c.isspace() for c in token)), ("따옴표", '"' in token or "'" in token),
+                                 ("': ' 없음", ":" not in token), ("bot으로 시작", token.lower().startswith("bot"))) if bad]
+    if problems:
+        print(f"토큰 모양이 이상해요({', '.join(problems)}). BotFather 메시지에서 토큰만 다시 복사해 .env를 고치세요. 길이={len(token)}")
+        return 1
+    try:
+        me = _api("getMe", token)
+    except Exception as e:  # noqa: BLE001
+        print(f"토큰 확인 실패: {type(e).__name__} (HTTP 404면 토큰이 틀린 거예요). 길이={len(token)}")
+        return 1
+    print(f"봇 확인됨: @{me['result']['username']}")
+    chats = {}
+    for upd in _api("getUpdates", token).get("result", []):
+        msg = upd.get("message") or upd.get("channel_post") or {}
+        if msg.get("chat"):
+            chats[msg["chat"]["id"]] = msg["chat"].get("title") or msg["chat"].get("first_name") or "?"
+    if not chats:
+        print("봇에게 온 메시지가 없어요. 텔레그램에서 봇 대화창을 열어 /start를 보낸 뒤 다시 실행하세요.")
+        return 1
+    chat_id, name = next(iter(chats.items()))
+    print(f"채팅 찾음: {name} (id {chat_id})")
+    path = os.path.join(REPO_ROOT, ".env")
+    existing = open(path, encoding="utf-8-sig").read() if os.path.isfile(path) else ""
+    if "FISIS_TELEGRAM_CHAT_ID" not in existing:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(("" if existing.endswith("\n") or not existing else "\n") + f"FISIS_TELEGRAM_CHAT_ID={chat_id}\n")
+        print(".env에 FISIS_TELEGRAM_CHAT_ID를 저장했어요.")
+    else:
+        print(".env에 이미 FISIS_TELEGRAM_CHAT_ID가 있어요(그대로 둠).")
+    os.environ["FISIS_TELEGRAM_CHAT_ID"] = str(chat_id)
+    print("시험 메시지 전송:", "성공" if send_telegram("✅ 데이터 알리미 연결 테스트") else "실패")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(setup())
