@@ -55,6 +55,14 @@ def main() -> int:
     log(f"[진단] sys.executable={sys.executable}")
     keep_system_awake()
 
+    # 다른 PC(예: Mac의 update.py)가 먼저 올린 결과를 받아 둠 - 안 받으면 최신 분기를 중복 수집하거나 push가 거절됨
+    pull = run(["git", "pull", "--rebase", "--autostash", "origin", "main"])
+    log("git pull: " + (pull.stdout + pull.stderr).strip().replace("\n", " | ")[:300])
+    if pull.returncode != 0:
+        log("git pull 실패 - 충돌/네트워크 문제일 수 있어 안전을 위해 중단")
+        log("=== 종료(중단) ===\n")
+        return 1
+
     # 시작 전에 output/ 아래가 깨끗한지부터 확인 - 수동 테스트하다 남긴 파일 등
     # 이 스크립트와 무관한 변경사항이 있으면, 그걸 "새로 받은 데이터"로 착각해서
     # 엉뚱한 걸 commit/push하는 사고를 막기 위함 (실제로 한 번 발생했었음)

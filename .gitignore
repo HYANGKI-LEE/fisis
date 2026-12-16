@@ -23,3 +23,5 @@ scheduler/logs/
 
 # 엑셀 원본(한국기업평가 증권업 재무자료)은 올리지 않음 - 추출본(data/securities_excel.json)만 사용
 data/*.xlsx
+# update.py --full 이 만드는 중간 산출물 백업
+output/_backup_intermediate/
