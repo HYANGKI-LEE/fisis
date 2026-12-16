@@ -429,16 +429,16 @@ def render_list_tab(rows: list[dict], qlabel: str) -> str:
     for i, r in enumerate(rows, 1):
         grades = RATINGS.get(r["name"], (None, None, None))[:2]
         body.append(
-            "<tr>" + cell(i, i) + f'<td data-v="{r["name"]}">{r["name"]}</td><td data-v="{r["group"]}">{r["group"]}</td>'
+            "<tr>" + cell(i, i) + f'<td data-v="{r["name"]}">{r["name"]}</td>'
             + amt(r["bs_asset"]) + amt(r["bs_equity"]) + pct(r["pf_roa"]) + pct(r["pf_roe"], 1) + pct(r["cp_bis"], 2) + pct(r["aq_subr"]) + pct(r["del_total"])
             + pct(r["ms_asset"], 1)
             + "".join(f'<td data-v="{_grade_rank(x)}" style="text-align:center;">{x or ""}</td>' for x in grades)
             + "</tr>"
         )
-    heads = ["No", "은행", "유형", "총자산(억원)", "자기자본(억원)", "ROA", "ROE", "BIS 총자본비율", "고정이하여신비율", "연체율", "총자산 점유율", "한기평(KR)", "한신평"]
+    heads = ["No", "은행", "총자산(억원)", "자기자본(억원)", "ROA", "ROE", "BIS 총자본비율", "고정이하여신비율", "연체율", "총자산 점유율", "한기평(KR)", "한신평"]
     th = "".join(
-        f'<th class="sortable" data-text="{1 if i in (1, 2) else 0}"{" data-dir=" + chr(34) + "-1" + chr(34) if i == 3 else ""} '
-        f'onclick="tblSort(this)">{h}<span class="sort-arrow">{" ▼" if i == 3 else ""}</span></th>'
+        f'<th class="sortable" data-text="{1 if i == 1 else 0}"{" data-dir=" + chr(34) + "-1" + chr(34) if i == 2 else ""} '
+        f'onclick="tblSort(this)">{h}<span class="sort-arrow">{" ▼" if i == 2 else ""}</span></th>'
         for i, h in enumerate(heads))
     return (
         f'<h4>국내은행 전체 리스트 <span class="caption" style="font-weight:normal;">(재무는 {qlabel} 기준, 열 제목을 누르면 정렬)</span></h4>'
