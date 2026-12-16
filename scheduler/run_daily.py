@@ -119,6 +119,8 @@ def main() -> int:
         return 1
 
     log("push 완료")
+    from scheduler.notify import notify_updated
+    notify_updated(updated_sectors if updated_sectors else ["변경 감지"])
     log("=== 종료 ===\n")
     return 0
 

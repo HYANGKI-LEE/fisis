@@ -393,6 +393,10 @@ def main() -> int:
                 say("    " + ln)
         else:
             say(f"[실패] {r['sector']}: {r['error']}")
+    done = [f"{r['sector']} → {r['last']}" for r in sorted(results, key=lambda r: r["sector"]) if r["ok"] and not r.get("skipped")]
+    if done and all(r["ok"] for r in results):
+        from scheduler.notify import notify_updated
+        notify_updated(done)
     say(f"\n로그: scheduler/logs/{{업권}}.log, 중간 산출물 백업: {backup_root}")
     say("git commit/push와 대시보드 빌드(scripts/generate_static_site.py)는 하지 않았어요. 결과를 확인한 뒤 알려주세요.")
     return 0 if all(r["ok"] for r in results) else 1
