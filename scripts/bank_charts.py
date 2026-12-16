@@ -167,7 +167,7 @@ SECTION_TITLES = {
     "key": "주요 지표 추이 (비교선: 국내은행 전체·은행 유형별)",
     "rates": "시장금리와 은행 NIM",
     "sa047_share": "여신종별 원화대출금 - 비중 추이 (원화대출금 대비, 비교선: 국내은행 전체·은행 유형별)",
-    "sa047_growth": "여신종별 원화대출금 - 증가율(YoY) 추이 (전년 동기 대비, 비교선: 국내은행 전체·은행 유형별)", "perf_trend": "은행별 추이", "pf": "수익성 추이 (비교선: 국내은행 전체·은행 유형별)",
+    "sa047_growth": "여신종별 원화대출금 - 증가율(YoY) 추이 (전년 동기 대비, 비교선: 국내은행 전체·은행 유형별)", "perf_trend": "은행별 추이", "pf": "당기순이익 분해",
     "ln": "여신·예수금·규모 (비교선: 국내은행 전체·은행 유형별)", "aq": "자산건전성 (회색 선: 국내은행 전체·은행 유형별)", "cp": "자본적정성 (회색 선: 국내은행 전체·은행 유형별)",
     "fd": "조달·유동성 (회색 선: 국내은행 전체·은행 유형별)", "bs": "재무상태표 (단위: 억원)", "is": "손익계산서 (단위: 억원, 당분기)",
 }
@@ -222,20 +222,11 @@ SECTIONS = {
         ("pr_dual", "당기순이익 / ROA", "억원 / %", "dual", {"bar": "is_ni", "line": "pf_roa_q", "bn": "당기순이익", "ln": "ROA(우, 분기 연율화)"}),
         _c("pr_roa", "ROA (분기 연율화)", "pf_roa_q", gray=False), _c("pr_roe", "ROE (분기 연율화)", "pf_roe_q", gray=False),
     ],
-    "pf": [
-        ("pf_c_core", "영업순수익", "억원", "bar", None), ("pf_c_nii", "이자이익", "억원", "bar", None), ("pf_c_fee", "수수료이익", "억원", "bar", None),
-        ("pf_c_oth", "기타 비이자이익", "억원", "bar", None), ("pf_c_sga", "판매비와 관리비", "억원", "bar", None), ("pf_c_credit", "대손비용", "억원", "bar", None),
-        ("pf_c_ppop", "충당금적립전영업이익", "억원", "bar", None), ("pf_c_ni", "당기순이익", "억원", "bar", None),
-        _c("pf_c_roa", "ROA (분기 연율화)", "pf_roa_q", gray=False), _c("pf_c_roa4", "ROA (4분기 누적)", "pf_roa_4", gray=False),
-        _c("pf_c_roe", "ROE (분기 연율화)", "pf_roe_q", gray=False), _c("pf_c_roe4", "ROE (4분기 누적)", "pf_roe_4", gray=False),
-        _c("pf_c_nim", "순이자마진(NIM)", "pf_nim", gray=False), _c("pf_c_nimw", "원화순이자마진", "pf_nim_w", gray=False),
-        _c("pf_c_spread", "원화예대금리차", "pf_spread", gray=False), _c("pf_c_lend", "원화대출채권 평균이자율", "pf_lend", gray=False),
-        _c("pf_c_depr", "원화예수금 평균이자율", "pf_depr", gray=False), _c("pf_c_niir", "이자이익률 (총자산 대비)", "pf_nii_r", gray=False),
-        _c("pf_c_nii_s", "이자이익 비중", "pf_niishare", gray=False), _c("pf_c_nonint", "비이자이익 비중", "pf_nonint", gray=False),
-        _c("pf_c_cir", "판관비/영업순수익", "pf_cir", gray=False), _c("pf_c_sgaa", "판관비/총자산", "pf_sga_a", gray=False),
-        _c("pf_c_credit_r", "대손비용률", "pf_credit", gray=False), _c("pf_c_ppopr", "충당금적립전영업이익률", "pf_ppop", gray=False),
-        _c("pf_c_costrev", "영업비용/영업수익", "pf_cost_rev", gray=False),
-    ],
+    "pf": [("pf_decomp", "당기순이익 분해 (분기)", "조원", "stackj", {"top": 1, "net": {"k": "is_ni", "n": "당기순이익", "c": "#111111"}, "bars": [
+        {"k": "is_nii", "n": "이자이익", "c": "#2B2D6E"}, {"k": "is_fee", "n": "수수료이익", "c": "#4472C4"},
+        {"k": "is_oth", "n": "기타 영업이익(비이자)", "c": "#F5B301"}, {"k": "is_nonop", "n": "영업외손익", "c": "#70AD47"},
+        {"k": "is_sga", "n": "판관비(-)", "c": "#A5A5A5", "neg": 1}, {"k": "is_credit", "n": "대손비용(-)", "c": "#E8312F", "neg": 1},
+        {"k": "is_tax", "n": "법인세(-)", "c": "#8C6D1F", "neg": 1}]})],
     "ln": [
         ("ln_stack", "원화대출금 구성", "조원", "stackj", {"top": 1, "bars": [
             {"k": "ln_large", "n": "대기업", "c": "#2B2D6E"}, {"k": "ln_smecorp", "n": "중소기업(개인사업자 제외)", "c": "#4472C4"},
@@ -304,12 +295,8 @@ CHART_NOTES = {
     "s47s_3": "개인사업자 대출은 FISIS에서 중소기업 대출에 포함돼 있어서, 개인사업자 비중은 중소기업 비중의 일부예요.",
     "s47g_tot": "전년 동기 대비 증가율이에요. 은행 유형·전체의 증가율은 합산 잔액으로 계산해서 은행 간 합병·신설의 영향이 들어가요. 인터넷전문은행 유형은 잔액이 작아 증가율이 수백 %까지 나와서 이 구간 차트에서는 비교선에서 뺐어요(위에서 카카오뱅크 등을 직접 고르면 볼 수 있어요).",
     "pr_dual": "막대: 당기순이익(당분기, 좌축), 선: ROA(우축, 당분기 순이익 ×4 ÷ 총자산 분기 평잔).",
-    "pf_c_core": "차트의 손익은 모두 분기 개별 금액이에요(표는 연초부터의 누계).",
-    "pf_c_oth": "유가증권·외환·파생 손익 등이 들어가서 분기별 변동이 커요.",
-    "pf_c_roa": "ROA = 당분기 당기순이익 ×4 ÷ 총자산 분기 평잔. 표의 ROA(누계 연환산)와 값이 달라요.",
-    "pf_c_nim": "FISIS 수익성 표의 명목순이자마진(평잔 가중평균 합산). 2015년부터 제공돼요.",
-    "pf_c_cir": "판관비 ÷ 영업순수익(해당 연도 누계 기준). 영업순수익 = 이자이익+수수료이익+기타 비이자이익.",
-    "pf_c_credit_r": "대손비용(연환산) ÷ 원화대출금 평균. 인터넷전문은행·특수은행은 값이 커서 아래 은행별 차트와 함께 보세요.",
+    "pf_decomp": "분기(당분기) 금액이에요. 당기순이익 = 이자이익 + 수수료이익 + 기타 영업이익(비이자: 유가증권·외환·파생 손익 등, 대손비용 제외) + 영업외손익 - 판관비 - 대손비용 - 법인세이고, "
+                 "비용 항목(판관비·대손비용·법인세)은 0 아래로 쌓았어요. 검은 마름모가 이 합계인 당기순이익이에요. 위에서 은행을 고르면 그 은행의 분해가 나와요.",
     "ln_stack": "개인사업자 대출은 FISIS에서 중소기업 대출에 포함돼서, 중소기업은 개인사업자를 뺀 값으로 쌓았어요.",
     "ln_ldr": "원화대출금(은행계정) ÷ 원화예수금. 특수은행(KDB·수출입 등)은 예수금이 적어 전체 예대율이 높게 나와요.",
     "ln_ms": "점유율 분모는 20개 은행 합계예요. 은행별 차트는 총자산 상위 15개 은행을 그려요(위에서 다른 은행을 고르면 함께 표시).",
@@ -469,12 +456,12 @@ def render_bodies(prefix: str, quarters: list[str], list_html: str = "") -> list
 
     bodies = {
         "주요 지표": (ctl + _cbar(prefix, "cb_key", "은행별 지표 비교", CBAR_KEY, quarters)
-                  + f'<h4>{SECTION_TITLES["rates"]}</h4>' + _grid(prefix, SECTIONS["rates"], cols=1)
                   + f'<h4>{SECTION_TITLES["sa047_share"]}</h4>' + _grid(prefix, SECTIONS["sa047_share"])
                   + f'<h4>{SECTION_TITLES["sa047_growth"]}</h4>' + _grid(prefix, SECTIONS["sa047_growth"])
                   + sec("key")),
         "최근 실적": ctl + _cbar(prefix, "cb_perf", "은행별 실적 비교", CBAR_PERF, quarters) + sec("perf_trend") + _ctable("은행별 최신 실적"),
-        "수익성": ctl + _tables("수익성") + sec("pf"),
+        "수익성": (ctl + f'<h4>{SECTION_TITLES["rates"]}</h4>' + _grid(prefix, SECTIONS["rates"], cols=1)
+                 + f'<h4>{SECTION_TITLES["pf"]}</h4>' + _grid(prefix, SECTIONS["pf"], cols=1) + _tables("수익성")),
         "여신·규모": ctl + _tables("여신·규모") + sec("ln"),
         "자산건전성": ctl + _tables("자산건전성") + sec("aq"),
         "자본적정성": ctl + _tables("자본적정성") + sec("cp"),

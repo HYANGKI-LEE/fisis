@@ -658,7 +658,7 @@ function kisRenderStackJ(el, ser, idx) {
   var idxC = idx.slice(firstOk);
   var x = idxC.map(function(i){ return KIS.d.quarters[i]; });
   var traces = bars.map(function(b){
-    return {x: x, y: idxC.map(function(i){ var v = ser[b.k][i]; return (v === null || v === undefined) ? null : v / 1e4; }), type: 'bar',
+    return {x: x, y: idxC.map(function(i){ var v = ser[b.k][i]; return (v === null || v === undefined) ? null : (b.neg ? -v : v) / 1e4; }), type: 'bar',
             name: b.n, marker: {color: b.c}, hovertemplate: '%{x}<br>' + b.n + ' %{y:,.1f}조원<extra></extra>'};
   });
   var tot = idxC.map(function(i){
@@ -670,10 +670,17 @@ function kisRenderStackJ(el, ser, idx) {
     var q = x[n];
     return (t !== null && (q.slice(-2) === 'Q4' || n === x.length - 1)) ? Math.round(t).toLocaleString('ko-KR') : '';
   });
-  traces.push({x: x, y: tot, type: 'scatter', mode: 'text', text: lab, textposition: 'top center', textfont: {size: 10},
-               showlegend: false, hoverinfo: 'skip', cliponaxis: false});
+  if (cfg.net && ser[cfg.net.k]) {   // 음수 항목이 섞인 분해 차트: 막대 합계(=순이익)를 점+선으로 표시
+    traces.push({x: x, y: idxC.map(function(i){ var v = ser[cfg.net.k][i]; return (v === null || v === undefined) ? null : v / 1e4; }),
+                 type: 'scatter', mode: 'lines+markers', name: cfg.net.n, connectgaps: true, line: {color: cfg.net.c, width: 1.6},
+                 marker: {symbol: 'diamond', size: 7, color: cfg.net.c, line: {color: '#fff', width: 1}},
+                 hovertemplate: '%{x}<br>' + cfg.net.n + ' %{y:,.2f}조원<extra></extra>'});
+  } else {
+    traces.push({x: x, y: tot, type: 'scatter', mode: 'text', text: lab, textposition: 'top center', textfont: {size: 10},
+                 showlegend: false, hoverinfo: 'skip', cliponaxis: false});
+  }
   var layout = {barmode: 'relative', height: 360, margin: {t: 50, b: 60, l: 55, r: 10}, title: kisTitle(el), xaxis: kisXAxis(x.length),
-                yaxis: {tickformat: ',', rangemode: 'tozero'}, legend: {}};
+                yaxis: {tickformat: cfg.net ? ',.1f' : ',', rangemode: 'tozero', zeroline: true, zerolinecolor: '#333'}, legend: {}};
   if (cfg.top) {   // 항목이 많으면 범례가 막대를 가리지 않게 위로
     layout.height = 420; layout.margin.t = 110; layout.title.yref = 'container'; layout.title.y = 0.99; layout.title.yanchor = 'top';
     layout.legend = {orientation: 'h', x: 0, y: 1.03, yanchor: 'bottom', font: {size: 9}, traceorder: 'normal'};
