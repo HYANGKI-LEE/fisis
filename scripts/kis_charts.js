@@ -372,8 +372,8 @@ function kisRenderCmp3(el, ser, idx) {
   var gray = !!cfg.gray;   // 자산건전성처럼 비교선을 회색 계열로 그리는 차트
   var suffix = el.dataset.unit === '%' ? '%' : el.dataset.unit;   // '배' 같은 단위는 그대로 붙임
   var groups = KIS.d.groups || [KIS.d.ratedLabel];
-  var pal = gray ? [['#666666', 'dot'], ['#B0B0B0', 'dash'], ['#999999', 'dashdot'], ['#CCCCCC', 'longdash']]
-                 : [['#555555', 'dot'], ['#ED7D31', 'dash'], ['#70AD47', 'dashdot'], ['#8E44AD', 'longdash']];
+  var pal = gray ? [['#666666', 'dot'], ['#B0B0B0', 'dash'], ['#999999', 'dashdot'], ['#CCCCCC', 'longdash'], ['#808080', 'longdashdot']]
+                 : [['#555555', 'dot'], ['#ED7D31', 'dash'], ['#70AD47', 'dashdot'], ['#8E44AD', 'longdash'], ['#16A5A5', 'longdashdot']];
   if (!isAll) sources.push({name: kisShort(KIS.company), s: ser, color: '#2980B9', width: 2.8, dash: 'solid'});
   sources.push({name: KIS.d.groups ? KIS.d.allLabel : '업권 전체', s: all, color: pal[0][0], width: 2.2, dash: pal[0][1]});
   groups.forEach(function(gl, gi){
@@ -394,9 +394,14 @@ function kisRenderCmp3(el, ser, idx) {
     return {x: x, y: idxC.map(function(i){ return src.s[k][i]; }), type: 'scatter', mode: 'lines', name: src.name, connectgaps: true,
             line: {color: src.color, width: src.width, dash: src.dash}, hovertemplate: '%{x}<br>' + src.name + ' %{y:.2f}' + suffix + '<extra></extra>'};
   });
+  // 비교선이 5개 이상(은행: 선택 은행+전체+유형 4개)이면 범례가 차트를 가리니 제목 아래 가로로 배치
+  var wide = sources.length >= 5;
+  var legendC = wide ? {orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom', font: {size: 9}, entrywidthmode: 'fraction', entrywidth: 0.33, itemwidth: 30} : {};
+  var titleC = kisTitle(el);
+  if (wide) { titleC.yref = 'container'; titleC.y = 0.99; titleC.yanchor = 'top'; }
   plotReact(el.id, traces, {
-    height: 340, margin: {t: cfg.pair ? 95 : 50, b: 60, l: 55, r: 10}, title: kisTitle(el), xaxis: kisXAxis(x.length),
-    yaxis: {ticksuffix: suffix === '%' ? '%' : ''}, legend: {}
+    height: wide ? 380 : 340, margin: {t: wide ? 110 : (cfg.pair ? 95 : 50), b: 60, l: 55, r: 10}, title: titleC, xaxis: kisXAxis(x.length),
+    yaxis: {ticksuffix: suffix === '%' ? '%' : ''}, legend: legendC
   }, {displaylogo: false, responsive: true});
 }
 
@@ -465,7 +470,7 @@ function kisRenderCmp3m(el, ser, idx) {
   var isAll = KIS.company === KIS.d.allLabel;
   var lines = [];
   var groups = KIS.d.groups || [KIS.d.ratedLabel];
-  var gdash = ['dash', 'dashdot', 'longdash'];
+  var gdash = ['dash', 'dashdot', 'longdash', 'longdashdot'];
   cfg.ks.forEach(function(m){
     if (!isAll && ser[m.k]) lines.push({name: m.n + ' · ' + kisShort(KIS.company), v: ser[m.k], color: m.c, width: 2.8, dash: 'solid'});
     if (all[m.k]) lines.push({name: m.n + (isAll ? '' : ' · 업권 전체'), v: all[m.k], color: m.c, width: 2.2, dash: isAll ? 'solid' : 'dot'});
@@ -1146,7 +1151,7 @@ function kisRenderAllco(el, ser, idx) {
   });
   if (firstOk >= idx.length) { emptyChartMsg(el.id, '이 기간엔 데이터가 없어요.'); return; }
   if (sources.length > 10) sources.forEach(function(src){   // 좁은 범례에 4개씩 들어가게 이름 줄이기
-    src.name = src.name === KIS.d.allLabel ? '전체' : src.name.replace(/(생명|부동산신탁|신탁|캐피탈|파이낸셜)$/, '');
+    src.name = src.name === KIS.d.allLabel ? '전체' : src.name.replace(/(생명|부동산신탁|신탁|캐피탈|파이낸셜|은행)$/, '');
   });
   var idxC = idx.slice(firstOk);
   var x = idxC.map(function(i){ return KIS.d.quarters[i]; });
@@ -1159,7 +1164,7 @@ function kisRenderAllco(el, ser, idx) {
   var legend = {orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom', font: {size: many ? 9 : 10}};
   if (many) { legend.entrywidthmode = 'fraction'; legend.entrywidth = 0.25; legend.itemwidth = 30; }
   var yaxis = {ticksuffix: suffix === '%' ? '%' : ''};
-  if (cfg.ymax) yaxis.range = [0, cfg.ymax];
+  if (cfg.ymax) yaxis.range = [cfg.ymin !== undefined ? cfg.ymin : 0, cfg.ymax];
   var title = kisTitle(el);
   if (many) { title.yref = 'container'; title.y = 0.99; title.yanchor = 'top'; }   // 제목은 맨 위, 그 아래 범례
   plotReact(el.id, traces, {
