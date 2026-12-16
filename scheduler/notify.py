@@ -67,8 +67,21 @@ def setup() -> int:
         return 1
     print(f"봇 확인됨: @{me['result']['username']}")
     chats = {}
-    for upd in _api("getUpdates", token).get("result", []):
-        msg = upd.get("message") or upd.get("channel_post") or {}
+    try:
+        hook = _api("getWebhookInfo", token).get("result", {}).get("url", "")
+    except Exception:  # noqa: BLE001
+        hook = ""
+    if hook:
+        print("이 봇에는 웹훅이 설정돼 있어서 getUpdates로 메시지를 못 읽어요(다른 프로그램이 이 봇을 쓰는 중일 수 있어요).")
+        return 1
+    try:
+        updates = _api("getUpdates", token).get("result", [])
+    except Exception as e:  # noqa: BLE001
+        print(f"getUpdates 실패: {type(e).__name__} (HTTP 409면 이 봇을 다른 프로그램이 동시에 읽는 중이에요)")
+        return 1
+    print(f"봇에게 쌓인 업데이트 {len(updates)}건 (종류: {sorted({k for u in updates for k in u if k != 'update_id'}) or '없음'})")
+    for upd in updates:
+        msg = upd.get("message") or upd.get("channel_post") or upd.get("my_chat_member") or {}
         if msg.get("chat"):
             chats[msg["chat"]["id"]] = msg["chat"].get("title") or msg["chat"].get("first_name") or "?"
     if not chats:
