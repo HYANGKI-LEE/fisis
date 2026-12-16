@@ -388,7 +388,7 @@ function kisRenderRates(el, ser, idx) {
     var xs = [], ys = [];
     idx.forEach(function(i){ var v = s[cfg.k][i]; if (v !== null && v !== undefined) { xs.push(qEnd(Q[i])); ys.push(v); } });
     if (!xs.length) return;
-    traces.push({x: xs, y: ys, type: 'scatter', mode: 'lines+markers', name: name, connectgaps: true, marker: {size: 5},
+    traces.push({x: xs, y: ys, type: 'scatter', mode: 'lines+markers', name: name + '(우축)', yaxis: 'y2', connectgaps: true, marker: {size: 5},
                  line: {color: color, width: width, dash: dash}, hovertemplate: '%{x}<br>' + name + ' %{y:.2f}%<extra></extra>'});
   };
   var S = KIS.d.series;
@@ -396,9 +396,11 @@ function kisRenderRates(el, ser, idx) {
   if (!isAll) add(kisShort(KIS.company) + ' ' + cfg.n, S[KIS.company], '#2980B9', 'solid', 2.8);
   add(KIS.d.allLabel + ' ' + cfg.n, S[KIS.d.allLabel], isAll ? '#2980B9' : '#666666', (isAll || KIS.d.solid) ? 'solid' : 'dot', isAll ? 2.8 : 2.2);
   plotReact(el.id, traces, {
-    height: 460, margin: {t: 95, b: 50, l: 55, r: 15}, title: kisTitle(el), hovermode: 'x unified',
+    height: 460, margin: {t: 95, b: 50, l: 55, r: 55}, title: kisTitle(el), hovermode: 'x unified',
     xaxis: {type: 'date', range: [d0, d1], tickfont: {size: 10}, hoverformat: '%Y-%m-%d'},
-    yaxis: {ticksuffix: '%', rangemode: 'tozero'}, legend: {orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom', font: {size: 11}}
+    yaxis: {ticksuffix: '%', rangemode: 'tozero', title: {text: '금리 (좌)', font: {size: 11, color: '#555'}}},
+    yaxis2: {overlaying: 'y', side: 'right', ticksuffix: '%', showgrid: false, title: {text: cfg.n + ' (우)', font: {size: 11, color: '#2980B9'}}, tickfont: {color: '#2980B9'}},
+    legend: {orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom', font: {size: 11}}
   }, {displaylogo: false, responsive: true});
 }
 
