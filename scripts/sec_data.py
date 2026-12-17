@@ -283,7 +283,8 @@ class SecData:
         }
         seg["seg_wm"] = f0(P("A1")) - f0(P("B1")) - seg["seg_brk"] - seg["seg_ib"]
         seg["seg_int"] = f0(P("A4")) - f0(P("B4"))
-        seg["seg_fin"] = f0(P("A2")) + f0(P("A3")) + f0(P("A8")) - f0(P("B2")) - f0(P("B3")) - f0(P("B9"))
+        # 운용손익 = 증권 + 파생상품 + 공정가치금융상품 + 외환거래 손익
+        seg["seg_fin"] = sum(f0(P(c)) for c in ("A2", "A3", "A6", "A8")) - sum(f0(P(c)) for c in ("B2", "B3", "B6", "B9"))
         seg["seg_etc"] = seg_total - sum(seg.values())
         for k, v in seg.items():
             add_sum(k, v.where(seg_total.notna()))
