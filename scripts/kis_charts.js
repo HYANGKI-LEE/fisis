@@ -673,6 +673,7 @@ function kisRenderStack(el, ser, idx) {
 // 구성 추이(조원): 선택 대상의 항목을 쌓은 막대 + 막대 위 합계(연말·최신 분기) + 선택적 비중 선(우축)
 function kisRenderStackJ(el, ser, idx) {
   var cfg = JSON.parse(el.dataset.stackj);
+  if (cfg.fixed) ser = KIS.d.series[cfg.fixed] || {};   // 선택과 무관하게 정해진 시리즈를 그리는 차트
   var bars = cfg.bars.filter(function(b){ return ser[b.k]; });
   if (!bars.length) { emptyChartMsg(el.id, '데이터가 없어요.'); return; }
   var firstOk = idx.length;
@@ -695,7 +696,7 @@ function kisRenderStackJ(el, ser, idx) {
   });
   var lab = tot.map(function(t, n){
     var q = x[n];
-    return (t !== null && (q.slice(-2) === 'Q4' || n === x.length - 1)) ? Math.round(t).toLocaleString('ko-KR') : '';
+    return (t !== null && (q.slice(-2) === 'Q4' || n === x.length - 1)) ? (Math.abs(t) < 100 ? t.toFixed(1) : Math.round(t).toLocaleString('ko-KR')) : '';
   });
   if (cfg.net && ser[cfg.net.k]) {   // 음수 항목이 섞인 분해 차트: 막대 합계(=순이익)를 점+선으로 표시
     traces.push({x: x, y: idxC.map(function(i){ var v = ser[cfg.net.k][i]; return (v === null || v === undefined) ? null : v / 1e4; }),

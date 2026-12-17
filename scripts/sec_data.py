@@ -86,6 +86,12 @@ def load_frame(all_entities: bool = False):
     return df, qcols, all_df
 
 
+DOMESTIC_LABEL = "국내 증권사"
+SEG_KEYS = ["seg_brk", "seg_ib", "seg_wm", "seg_int", "seg_fin", "seg_etc"]
+FOREIGN_RE = re.compile("지점|골드만|메릴|모간|모건|씨엘에스에이|CLSA|CMS|맥쿼리|제이피|유비에스|UBS|노무라|다이와|씨지에스|CGS|"
+                        "크레디|도이치|비엔피|소시에|씨티그룹|홍콩|미즈호|바클|아이엔지|나틱시스|제프리스")
+
+
 class SecData:
     """FISIS 행렬 접근 + 지표 계산. self.metrics = {키: {kind: sum|ratio, ...}}"""
 
@@ -269,6 +275,19 @@ class SecData:
                 "nonop_r": F("D"), "nonop_c": F("E"), "pretax": F("F"), "ni": F("J"),
             }
         IS_q, IS_y = build_is(P), build_is(Y)
+        # 순영업수익 부문별 구성(당분기, 리서치 자료 양식): 순영업수익 = 영업이익 + 판관비, 브로커리지 = 수탁수수료 - 매매수수료
+        seg_total = P("C") + P("B7")
+        seg = {
+            "seg_brk": f0(P("A101")) - f0(P("B10")),
+            "seg_ib": sum(f0(P(c)) for c in ("A102", "A103", "A107", "A108", "A111")),
+        }
+        seg["seg_wm"] = f0(P("A1")) - f0(P("B1")) - seg["seg_brk"] - seg["seg_ib"]
+        seg["seg_int"] = f0(P("A4")) - f0(P("B4"))
+        seg["seg_fin"] = f0(P("A2")) + f0(P("A3")) + f0(P("A8")) - f0(P("B2")) - f0(P("B3")) - f0(P("B9"))
+        seg["seg_etc"] = seg_total - sum(seg.values())
+        for k, v in seg.items():
+            add_sum(k, v.where(seg_total.notna()))
+        add_ratio("seg_brk_share", seg["seg_brk"].where(seg_total.notna()), seg_total)
         names_is = {"rev": "is_rev", "r_fee": "is_r_fee", "r_sec": "is_r_sec", "r_der": "is_r_der", "r_int": "is_r_int",
                     "cost": "is_cost", "c_fee": "is_c_fee", "c_sec": "is_c_sec", "c_der": "is_c_der", "c_int": "is_c_int",
                     "net": "is_net", "prov": "is_prov", "sga": "is_sga", "op": "is_op", "nonop_r": "is_nonop_r",
@@ -442,10 +461,18 @@ class SecData:
                 if any(v is not None and (v != 0 or not ah) for v in vals):
                     series[lab][key] = vals
 
+        # 국내 증권사 전체(외국계 제외) - 부문별 구성 차트 전용(회사 선택 목록·다른 차트에는 쓰지 않음)
+        dom = [n for n in names if not FOREIGN_RE.search(n)]
+        total_dom = sum(self.metrics[k]["df"].reindex(names).loc[dom].sum(min_count=1) for k in SEG_KEYS)
+        domestic = {k: to_list(self.metrics[k]["df"].reindex(names).loc[dom].sum(min_count=1).to_numpy()) for k in SEG_KEYS}
+        brk = self.metrics["seg_brk"]["df"].reindex(names).loc[dom].sum(min_count=1)
+        domestic["seg_brk_share"] = to_list((brk / total_dom.where(total_dom != 0) * 100).to_numpy())
+
         asset_latest = self.metrics["bs_asset"]["df"][self.cal[-1]].fillna(0)
         companies_sorted = sorted([n for n in names if live.get(n, False)], key=lambda c: -asset_latest.get(c, 0))
         keep = set(companies_sorted) | {ALL_LABEL} | set(size_grp)
         series = {k: v for k, v in series.items() if k in keep}
+        series[DOMESTIC_LABEL] = domestic
         size_grp = {lab: [n for n in m if n in keep] for lab, m in size_grp.items()}
         return {
             "quarters": [format_ym(int(q)) for q in self.cal],

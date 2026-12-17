@@ -167,7 +167,16 @@ def _bs_charts():
 
 
 _BS_CHARTS = _bs_charts()
+SEG_BARS = [{"k": "seg_brk", "n": "브로커리지", "c": "#4A6580"}, {"k": "seg_ib", "n": "IB", "c": "#8FD9DE"},
+            {"k": "seg_wm", "n": "WM 및 기타 수수료", "c": "#A6A6A6"}, {"k": "seg_int", "n": "이자손익", "c": "#4A90D0"},
+            {"k": "seg_fin", "n": "금융상품 운용손익", "c": "#D4D4D4"}, {"k": "seg_etc", "n": "기타영업손익", "c": "#1FB2AA"}]
+SEG_LINE = {"k": "seg_brk_share", "n": "브로커리지 비중(우)", "c": "#7FD3E0"}
+
 SECTIONS = {
+    "seg": [
+        ("seg_dom", "국내 증권사 순영업수익 구성 (분기)", "조원 / %", "stackj", {"top": 1, "bars": SEG_BARS, "line": SEG_LINE, "fixed": "국내 증권사"}),
+        ("seg_sel", "선택한 회사·그룹 순영업수익 구성 (분기)", "조원 / %", "stackj", {"top": 1, "bars": SEG_BARS, "line": SEG_LINE}),
+    ],
     "pf": [
         ("pf_c_rev", "영업수익", "억원", "bar", None),
         ("pf_c_cost", "영업비용", "억원", "bar", None),
@@ -284,6 +293,8 @@ CHART_NOTES = {
     "aq_c_cov": "대손충당금/고정이하 = 대손충당금(재무상태표 기준) ÷ 고정이하.",
     "cp_c_ncr": "순자본비율 = (영업용순자본-총위험액) ÷ 필요유지자기자본 (연결기준, 2015.Q1~2015.Q4는 개별기준).",
     "cp_c_ncapr": "영업용순자본비율 = 영업용순자본 ÷ 총위험액 (연결기준, 2015.Q1~2015.Q4는 개별기준).",
+    "seg_dom": "외국계를 뺀 국내 증권사 합산(별도 기준), FISIS 요약손익계산서(SF307) 당분기 값이에요. 순영업수익 = 영업이익 + 판관비, 브로커리지 = 수탁수수료 - 매매수수료, IB = 인수·주선 + 사채모집수탁 + 매수·합병 + 지급보증 수수료, WM 및 기타 = 나머지 순수수료, 금융상품 운용손익 = 증권·파생상품·공정가치금융상품 이익 - 손실. 위의 '영업순수익'(충당금 제외)과는 정의가 달라요.",
+    "seg_sel": "왼쪽과 같은 정의이고, 위에서 고른 회사나 그룹(유효등급 보유·대형·중소형) 값이에요.",
     "cp_c_nwatch": "순요주의이하여신/자기자본 = (요주의이하여신 - 대손충당금) ÷ 자기자본. 자산건전성 탭의 같은 지표와 동일한 값이에요.",
     "cp_c_lev": "규제레버리지배율 = 총자산 ÷ 자기자본 (금융투자업규정시행세칙 기준 산정액).",
     "lq_c_ratio": "유동성비율 = 잔존만기 3개월 이내 유동성자산 ÷ 유동성부채 (FISIS 유동성 통계).",
@@ -354,9 +365,9 @@ def _cell(prefix, key, name, unit, kind, extra):
     )
 
 
-def _grid(prefix, items):
+def _grid(prefix, items, cols=COLUMNS):
     cells = "".join(_cell(prefix, *it) for it in items)
-    return f'<div class="grid" style="grid-template-columns:repeat({COLUMNS},1fr);">{cells}</div>'
+    return f'<div class="grid" style="grid-template-columns:repeat({cols},1fr);">{cells}</div>'
 
 
 def _cbar(prefix, key, title, metrics, quarters):
@@ -499,7 +510,8 @@ def render_bodies(prefix: str, quarters: list[str], list_html: str = "") -> list
         "주요 지표": (ctl + _tables("주요 지표") + _cbar(prefix, "cb_key", "회사별 지표 비교", CBAR_KEY, quarters) + sec("key")
                   + '<h4>유효등급 보유 회사 산점도</h4>' + _grid(prefix, SECTIONS["key_sc"])),
         "최근 실적": (ctl + _cbar(prefix, "cb_perf", "회사별 실적 비교", CBAR_PERF, quarters) + sec("perf_trend") + _ctable("회사별 최신 실적")),
-        "수익성": ctl + _tables("수익성") + sec("pf"),
+        "수익성": (ctl + _tables("수익성") + '<h4>순영업수익 부문별 구성과 브로커리지 비중</h4>' + _grid(prefix, SECTIONS["seg"], cols=2)
+                 + sec("pf")),
         "자산건전성": ctl + _tables("자산건전성") + _ah_bar(prefix) + sec("aq"),
         "자본적정성": ctl + _tables("자본적정성") + sec("cp"),
         "유동성": ctl + _tables("유동성") + sec("lq"),
