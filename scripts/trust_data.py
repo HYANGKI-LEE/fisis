@@ -18,6 +18,7 @@ REPO_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_DIR))
 
 from dashboard.format import format_ym  # noqa: E402
+import kofia_fill  # noqa: E402
 from dashboard.loader import latest_final_df_path  # noqa: E402
 
 SECTOR = "부동산신탁"
@@ -42,7 +43,8 @@ def _calendar(first: str, last: str) -> list[str]:
 
 
 class TrustData:
-    def __init__(self):
+    def __init__(self, use_kofia: bool = True, backtest: str | None = None):
+        """use_kofia: FISIS에 없는 최신 분기를 협회 공시로 채움. backtest: 그 분기를 협회 값으로 다시 만듦(검증용)."""
         path = latest_final_df_path(SECTOR)
         if path is None:
             raise RuntimeError("부동산신탁 final_df가 없어요")
@@ -51,6 +53,13 @@ class TrustData:
         codes = {c for _, c in CO_LIST}
         self.df = df[df["금융회사코드"].isin(codes)].copy()
         self.df[self.qcols] = self.df[self.qcols].apply(pd.to_numeric, errors="coerce")
+        self.kofia_quarters: list[str] = []
+        if backtest:
+            self.df = self.df.drop(columns=[c for c in self.qcols if c >= backtest])
+            self.qcols = [c for c in self.qcols if c < backtest]
+        if use_kofia:
+            self.df, self.kofia_quarters = kofia_fill.fill(self.df, self.qcols, SECTOR, upto=backtest)
+            self.qcols = self.qcols + self.kofia_quarters
         self.cal = _calendar(self.qcols[0], self.qcols[-1])
         self.cal_i = np.array([int(c) for c in self.cal])
         self.names = [n for n, _ in CO_LIST]
@@ -58,6 +67,9 @@ class TrustData:
         self._cache: dict = {}
         self.metrics: dict[str, dict] = {}
         self._build()
+        if self.kofia_quarters and not backtest:
+            q = [c for c in self.qcols if c not in self.kofia_quarters][-1]
+            kofia_fill.mask_unverified(self, TrustData(use_kofia=False), TrustData(backtest=q), q)
 
     # ---- FISIS 행렬 (원 -> 억원)
     def g(self, table, code, item=None, scale=1e8):
@@ -297,7 +309,7 @@ class TrustData:
 
 def build_list_rows():
     """FISIS 부동산신탁사 총자산·자기자본·ROA·영업용순자본비율·고정이하자산비중 (전체 리스트 탭용)."""
-    td = TrustData()
+    td = TrustData(use_kofia=False)    # 순자본비율·고정이하비중까지 한 분기로 맞추려고 FISIS 최신 분기를 씀
     last = td.cal[-1]
 
     def val(key):

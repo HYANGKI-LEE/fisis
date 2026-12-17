@@ -1,5 +1,6 @@
 import glob
 import os
+import sys
 import re
 
 import pandas as pd
@@ -57,6 +58,15 @@ def latest_final_df_path(sector: str) -> str | None:
     return max(files, key=period_key)
 
 
+def _fill_kofia(df: pd.DataFrame, sector: str) -> pd.DataFrame:
+    """FISIS에 아직 없는 분기를 금융투자협회 공시로 채움(증권사·자산운용사·부동산신탁)."""
+    scripts = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import kofia_fill
+    return kofia_fill.fill_frame(df, sector)
+
+
 def load_sector_long(sector: str) -> pd.DataFrame:
     """업권 하나의 최신 final_df를 읽어 long format으로 변환.
 
@@ -67,6 +77,7 @@ def load_sector_long(sector: str) -> pd.DataFrame:
         return pd.DataFrame(columns=["금융회사명", "통계표명", "구분", "항목", "년월", "값"])
 
     df = pd.read_csv(path, encoding="cp949", low_memory=False)
+    df = _fill_kofia(df, sector)
     date_cols = [c for c in df.columns if DATE_COL_RE.match(c)]
     id_cols = [c for c in ["금융회사명", "통계표명", "구분", "항목"] if c in df.columns]
 

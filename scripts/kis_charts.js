@@ -780,13 +780,22 @@ function kisMemberNames() {
 // 회사별 비교 막대: 지표/기준 분기를 고르면 전 회사를 큰 순서로 (선택 회사는 빨강)
 function kisCbarChange(sel) {
   var el = sel.closest('.kis-cbar-box').querySelector('.kis-chart');
+  if (sel.classList.contains('kis-cbar-q')) sel.dataset.user = '1';   // 직접 고른 분기는 유지
   if (!kisInit()) return;
   el.dataset.v = '';
   kisRenderVisible();
 }
 function kisRenderCbar(el, idx) {
   var cell = el.closest('.kis-cbar-box');
-  var metric = cell.querySelector('.kis-cbar-metric').value, q = cell.querySelector('.kis-cbar-q').value;
+  var metric = cell.querySelector('.kis-cbar-metric').value, qsel = cell.querySelector('.kis-cbar-q');
+  if (!qsel.dataset.user) {   // 고르기 전에는 이 지표의 값이 있는 최신 분기 (협회로 채운 분기는 일부 지표가 비어 있음)
+    for (var k = KIS.d.quarters.length - 1; k >= 0; k--) {
+      var label = KIS.d.quarters[k];
+      var some = Object.keys(KIS.d.series).some(function(c){ var v = (KIS.d.series[c][metric] || [])[k]; return v !== null && v !== undefined; });
+      if (some && [].some.call(qsel.options, function(o){ return o.value === label; })) { qsel.value = label; break; }
+    }
+  }
+  var q = qsel.value;
   var sel2 = cell.querySelector('.kis-cbar-q2'), q2 = sel2 ? sel2.value : '';   // 비교 분기(있는 페이지만)
   if (q2 === q) q2 = '';
   var spec = JSON.parse(el.dataset.cbar).filter(function(m){ return m.k === metric; })[0] || {};

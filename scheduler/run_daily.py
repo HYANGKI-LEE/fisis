@@ -50,6 +50,18 @@ def keep_system_awake() -> None:
     ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)
 
 
+def update_kofia() -> list[str]:
+    """금융투자협회 최신 2개 분기를 다시 받고, 내용이 바뀐 분기를 돌려준다. 실패하면 빈 목록(일일 작업은 계속)."""
+    result = run([sys.executable, "scripts/kofia_data.py", "--update"], timeout=3600)
+    log((result.stdout + result.stderr).strip())
+    if result.returncode != 0:
+        log("협회 공시 다운로드 실패 - 이번에는 건너뜀")
+        run(["git", "checkout", "--", "data/kofia/"])
+        return []
+    status = run(["git", "-c", "core.quotepath=false", "status", "--porcelain", "-uall", "--", "data/kofia/"])
+    return sorted({m.group(1) for m in re.finditer(r"data/kofia/(\d{6})\.csv\.gz", status.stdout)})
+
+
 def main() -> int:
     log("=== 일일 자동 업데이트 시작 ===")
     log(f"[진단] sys.executable={sys.executable}")
@@ -73,6 +85,8 @@ def main() -> int:
         log("=== 종료(중단) ===\n")
         return 1
 
+    kofia_changed = update_kofia()
+
     result = run([sys.executable, "scheduler/auto_update.py"])
     log(result.stdout)
     if result.stderr:
@@ -94,7 +108,7 @@ def main() -> int:
     status = run(["git", "-c", "core.quotepath=false", "status", "--porcelain", "-uall", "--", "output/"])   # -uall: 새 폴더도 파일 하나하나 나열(대용량 파일 검사용)
     changed_paths = [line[3:] for line in status.stdout.splitlines() if line.strip()]
 
-    if not changed_paths:
+    if not changed_paths and not kofia_changed:
         log("변경된 파일 없음 - commit/push 생략")
         log("=== 종료 ===\n")
         return 0
@@ -112,10 +126,14 @@ def main() -> int:
         return 1
 
     log(f"변경 파일 {len(changed_paths)}개 감지 - commit/push 진행")
-    run(["git", "add", "--", "output/"])
+    if changed_paths:
+        run(["git", "add", "--", "output/"])
+    if kofia_changed:
+        run(["git", "add", "--", "data/kofia/"])
+        updated_sectors.append(f"금융투자협회 공시({', '.join(kofia_changed)})")
 
     summary = ", ".join(updated_sectors) if updated_sectors else "변경 감지"
-    commit_msg = f"FISIS 데이터 자동 업데이트: {summary}"
+    commit_msg = f"FISIS·협회 데이터 자동 업데이트: {summary}"
     commit_result = run(["git", "commit", "-m", commit_msg])
     log(commit_result.stdout + commit_result.stderr)
 

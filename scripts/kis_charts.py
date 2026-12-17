@@ -22,6 +22,7 @@ sys.path.insert(0, str(REPO_DIR))
 
 from dashboard.format import format_ym  # noqa: E402
 from dashboard.loader import latest_final_df_path  # noqa: E402
+import kofia_fill  # noqa: E402
 
 START_YM = 200706   # final_df에 있는 가장 이른 분기부터
 # 2015년까지는 회계연도가 7월~6월이고 반기(6/12월)만 공시됐다. 이 기간 12월 '누계'는 7~12월 6개월, 6월 '누계'는
@@ -81,6 +82,7 @@ def build_kis_payload(sector: str, rated: list[str]) -> dict | None:
     if path is None:
         return None
     df = pd.read_csv(path, index_col=0, encoding="cp949", low_memory=False)
+    df = kofia_fill.fill_frame(df, sector)
     qcols = [c for c in df.columns if re.fullmatch(r"\d{6}", str(c)) and int(c) >= START_YM]
     if not qcols:
         return None

@@ -17,6 +17,7 @@ REPO_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_DIR))
 
 from dashboard.format import format_ym  # noqa: E402
+import kofia_fill  # noqa: E402
 from dashboard.loader import latest_final_df_path  # noqa: E402
 
 SECTOR = "증권사"
@@ -72,7 +73,8 @@ def _calendar(first: str, last: str) -> list[str]:
     return cal
 
 
-def load_frame(all_entities: bool = False):
+def load_frame(all_entities: bool = False, use_kofia: bool = True, backtest: str | None = None):
+    """use_kofia: FISIS에 없는 최신 분기를 협회 공시로 채움. backtest: 그 분기의 FISIS 값을 지우고 협회로 채움(검증용)."""
     path = latest_final_df_path(SECTOR)
     if path is None:
         return None
@@ -80,10 +82,17 @@ def load_frame(all_entities: bool = False):
     qcols = [c for c in df.columns if re.fullmatch(r"\d{6}", str(c)) and int(c) >= START_YM]
     codes = {code for _, code, _, _ in CO_LIST}
     df[qcols] = df[qcols].apply(pd.to_numeric, errors="coerce")
+    filled: list[str] = []
+    if backtest:
+        qcols = [c for c in qcols if c < backtest]
+        df = df.drop(columns=[c for c in df.columns if re.fullmatch(r"\d{6}", str(c)) and c >= backtest])
+    if use_kofia:
+        df, filled = kofia_fill.fill(df, qcols, SECTOR, upto=backtest)
+        qcols = qcols + filled
     all_df = df[df["통계표코드"].astype(str) == "SF307"]   # 업권 전체(외국계 지점 포함) 점유율 분모용
     if not all_entities:
         df = df[df["금융회사코드"].isin(codes)].copy()
-    return df, qcols, all_df
+    return df, qcols, all_df, filled
 
 
 DOMESTIC_LABEL = "국내 증권사"
@@ -95,12 +104,12 @@ FOREIGN_RE = re.compile("지점|골드만|메릴|모간|모건|씨엘에스에�
 class SecData:
     """FISIS 행렬 접근 + 지표 계산. self.metrics = {키: {kind: sum|ratio, ...}}"""
 
-    def __init__(self, all_entities: bool = False):
+    def __init__(self, all_entities: bool = False, use_kofia: bool = True, backtest: str | None = None):
         """all_entities=True: 비교 대상 27개사가 아니라 FISIS 증권사 전체(외국계 지점 포함)를 회사로 둔다(전체 리스트 탭용)."""
-        got = load_frame(all_entities)
+        got = load_frame(all_entities, use_kofia, backtest)
         if got is None:
             raise RuntimeError("증권사 final_df가 없어요")
-        self.df, qcols, self.df_all = got
+        self.df, qcols, self.df_all, self.kofia_quarters = got
         self.cal = _calendar(qcols[0], qcols[-1])
         self.cal_i = np.array([int(c) for c in self.cal])
         self.names = [n for n, *_ in CO_LIST]
@@ -122,6 +131,9 @@ class SecData:
         self._cache = {}
         self.metrics: dict[str, dict] = {}
         self._build()
+        if self.kofia_quarters and use_kofia and not backtest:
+            kofia_fill.mask_unverified(self, SecData(all_entities, use_kofia=False),
+                                       SecData(all_entities, backtest=(q := [c for c in self.qcols if c not in self.kofia_quarters][-1])), q)
 
     # ---- FISIS 행렬 (원 -> 억원)
     def g(self, table: str, code: str, item: str | None = None, scale: float = 1e8) -> pd.DataFrame:

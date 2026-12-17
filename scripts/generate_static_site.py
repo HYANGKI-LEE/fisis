@@ -28,6 +28,8 @@ REPO_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_DIR))
 
 from dashboard.loader import DISPLAY_ORDER, SECTOR_FOLDERS, latest_final_df_path, load_sector_long  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kofia_fill  # noqa: E402
 from dashboard.kpis import build_kpi_table, build_credit_rating_table  # noqa: E402
 import kis_charts  # noqa: E402
 import rating_model  # noqa: E402
@@ -694,6 +696,7 @@ def build_statement_data(sector: str, kind: str) -> dict | None:
     if path is None:
         return None
     df = pd.read_csv(path, index_col=0, encoding="cp949", low_memory=False)
+    df = kofia_fill.fill_frame(df, sector)
     qcols = [c for c in df.columns if re.fullmatch(r"\d{6}", str(c)) and int(c) >= STMT_START_YM]
     if not qcols:
         return None
@@ -1912,7 +1915,14 @@ def build() -> str:
             content = '<p class="caption">아직 수집된 데이터가 없어요.</p>'
         else:
             content = render_sector(s)
-        page_divs.append(f'<div class="page" id="page-{key}"><h1>{s}</h1>{content}</div>')
+        pend = kofia_fill.pending_quarters(s, latest_final_df_path(s))
+        note = ""
+        if pend:
+            labels = "·".join(format_ym(int(q)) for q in pend)
+            note = (f'<p class="caption">{labels}는 FISIS 공개 전이라 금융투자협회 전자공시 값으로 채웠어요. FISIS 값과 대조해 일치한 항목만 넣었고, '
+                    '협회 재무제표에 없거나 값이 맞지 않는 항목(자산건전성·순자본비율·유동성 등)은 FISIS가 올라올 때까지 빈칸이에요.'
+                    + (' 회사별 최신 실적 표의 ROA·ROE는 FISIS에 있는 가장 최근 값이에요.' if s == "자산운용사" else '') + '</p>')
+        page_divs.append(f'<div class="page" id="page-{key}"><h1>{s}</h1>{note}{content}</div>')
 
     generated_at = pd.Timestamp.now().strftime("%Y-%m-%d %H:%M")
     cr_metrics_js = json.dumps(CR_METRICS, ensure_ascii=False)
