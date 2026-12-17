@@ -787,21 +787,32 @@ function kisCbarChange(sel) {
 function kisRenderCbar(el, idx) {
   var cell = el.closest('.kis-cbar-box');
   var metric = cell.querySelector('.kis-cbar-metric').value, q = cell.querySelector('.kis-cbar-q').value;
+  var sel2 = cell.querySelector('.kis-cbar-q2'), q2 = sel2 ? sel2.value : '';   // 비교 분기(있는 페이지만)
+  if (q2 === q) q2 = '';
   var spec = JSON.parse(el.dataset.cbar).filter(function(m){ return m.k === metric; })[0] || {};
-  var qi = KIS.d.quarters.indexOf(q), S = KIS.d.series;
+  var qi = KIS.d.quarters.indexOf(q), qi2 = KIS.d.quarters.indexOf(q2), S = KIS.d.series;
   var names = kisMemberNames();
-  var pairs = names.map(function(c){ return [c, S[c] && S[c][metric] ? S[c][metric][qi] : null]; })
-    .filter(function(p){ return p[1] !== null && p[1] !== undefined; });
+  var val = function(c, i){ return S[c] && S[c][metric] && i >= 0 ? S[c][metric][i] : null; };
+  var has = function(v){ return v !== null && v !== undefined; };
+  var pairs = names.map(function(c){ return [c, val(c, qi), val(c, qi2)]; }).filter(function(p){ return has(p[1]); });
   if (!pairs.length) { emptyChartMsg(el.id, q + '에는 ' + (spec.n || metric) + ' 데이터가 없어요. 다른 분기를 선택해보세요.'); return; }
   pairs.sort(function(a, b){ return b[1] - a[1]; });
   var unit = spec.u || '%';
-  plotReact(el.id, [{
-    x: pairs.map(function(p){ return p[0]; }), y: pairs.map(function(p){ return p[1]; }), type: 'bar',
-    marker: {color: pairs.map(function(p){ return p[0] === KIS.company ? '#E8312F' : '#2980B9'; })},
-    hovertemplate: '%{x}<br>' + (spec.n || metric) + ' %{y:' + (unit === '억원' ? ',.0f' : '.2f') + '}' + unit + '<extra></extra>'
-  }], {
-    height: 420, margin: {t: 20, b: 110, l: 60, r: 10}, xaxis: {tickangle: -45, tickfont: {size: 11}},
-    yaxis: {title: (spec.n || metric) + ' (' + unit + ')', tickformat: unit === '억원' ? ',' : undefined}, showlegend: false
+  var trace = function(label, col, base, pick){
+    return {x: pairs.map(function(p){ return p[0]; }), y: pairs.map(function(p){ return p[col]; }), type: 'bar', name: label,
+            marker: {color: pairs.map(function(p){ return p[0] === KIS.company ? pick : base; })},
+            hovertemplate: '%{x}<br>' + label + ' ' + (spec.n || metric) + ' %{y:' + (unit === '억원' ? ',.0f' : '.2f') + '}' + unit + '<extra></extra>'};
+  };
+  var traces = [trace(q, 1, '#2980B9', '#E8312F')];
+  if (q2) {
+    var other = trace(q2, 2, '#AFC9DE', '#F4A8A6');
+    if (qi2 < qi) traces.unshift(other); else traces.push(other);   // 이른 분기가 왼쪽
+  }
+  plotReact(el.id, traces, {
+    height: 420, margin: {t: q2 ? 40 : 20, b: 110, l: 60, r: 10}, barmode: 'group',
+    xaxis: {tickangle: -45, tickfont: {size: 11}, categoryorder: 'array', categoryarray: pairs.map(function(p){ return p[0]; })},
+    yaxis: {title: (spec.n || metric) + ' (' + unit + ')', tickformat: unit === '억원' ? ',' : undefined},
+    showlegend: !!q2, legend: {orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom'}
   }, {displaylogo: false, responsive: true});
 }
 
@@ -1093,6 +1104,15 @@ function ppToast(msg, bad) {
   clearTimeout(t._h); t._h = setTimeout(function(){ t.style.opacity = '0'; }, 2600);
 }
 
+// 화면에 보이는 모양 그대로 복사하려고, 가상 캔버스 폭을 화면 차트 폭에 맞춘다(8cm x 6cm 비율, 글씨는 8cm 폭에서 7pt).
+function ppSize(gd) {
+  var sw = (gd._fullLayout && gd._fullLayout.width) || gd.clientWidth || 390;
+  PP.w = Math.round(Math.max(340, Math.min(460, sw)));
+  PP.h = Math.round(PP.w * 0.75);
+  PP.font = 7 / (PP.widthCm / 2.54 * 72) * PP.w;
+  PP.scale = (PP.widthCm / 2.54 * PP.dpi + 0.4) / PP.w;     // 300dpi에서 가로 945px
+  PP.k = PP.w / sw;                                          // 화면 대비 선·점 크기 비율
+}
 function ppLayout(gd) {
   var F = PP.font, fam = PP.family;
   var L = JSON.parse(JSON.stringify(gd.layout || {}));
@@ -1115,7 +1135,10 @@ function ppLayout(gd) {
       ax.title = {text: tx, font: {size: F, family: fam}, standoff: 2};
     }
     ax.automargin = true;
-    if (ax.type === 'category' && ax.tickmode === 'linear' && n0 > 0) {           // 분기 라벨이 너무 촘촘하면 간격을 넓혀 최대 8개 안팎만 표시
+    var shown = gd._fullLayout && gd._fullLayout[k];
+    if (ax.type === 'category' && ax.tickmode === 'linear' && shown && shown.dtick && PP.k >= 0.9) {   // 화면과 같은 눈금 간격
+      ax.dtick = shown.dtick; ax.tick0 = shown.tick0; ax.tickangle = -45;
+    } else if (ax.type === 'category' && ax.tickmode === 'linear' && n0 > 0) {           // 분기 라벨이 너무 촘촘하면 간격을 넓혀 최대 8개 안팎만 표시
       var d = Math.max(4, Math.ceil(n0 / 8 / 4) * 4);
       ax.dtick = d; ax.tick0 = (n0 - 1) % d; ax.tickangle = -45;
     }
@@ -1124,7 +1147,9 @@ function ppLayout(gd) {
   var names = (gd.data || []).filter(function(tr){ return tr.name && tr.showlegend !== false && tr.mode !== 'text'; }).map(function(tr){ return tr.name; });
   var legendOn = L.showlegend !== false && names.length > 1 && !(gd.data || []).every(function(tr){ return tr.type === 'pie'; });
   var titleH = (L.title && L.title.text) ? F * 1.9 : 4, rows = 0;
-  if (legendOn) {
+  if (legendOn && L.legend && L.legend.orientation === 'v') {   // 화면에서 그래프 안쪽에 세로 범례면 그 자리 그대로
+    L.legend.font = {size: F * 0.92, family: fam};
+  } else if (legendOn) {
     var avail = PP.w - 30 - 8, cur = 0; rows = 1;
     names.forEach(function(nm){
       var wdt = nm.length * F * 0.95 + 26;
@@ -1144,8 +1169,8 @@ function ppData(gd) {
   var F = PP.font;
   var D = JSON.parse(JSON.stringify(gd.data || []));
   D.forEach(function(tr){
-    if (tr.line && typeof tr.line.width === 'number') tr.line.width = Math.max(1, tr.line.width * 0.55);
-    if (tr.marker && typeof tr.marker.size === 'number') tr.marker.size = Math.max(4, tr.marker.size * 0.6);
+    if (tr.line && typeof tr.line.width === 'number') tr.line.width = Math.max(1, tr.line.width * PP.k);
+    if (tr.marker && typeof tr.marker.size === 'number') tr.marker.size = Math.max(4, tr.marker.size * PP.k);
     if (tr.textfont) tr.textfont.size = F; else if (tr.text) tr.textfont = {size: F};
     if (tr.type === 'bar' && tr.text) tr.textfont = {size: F * 0.9};
     if (tr.outsidetextfont) tr.outsidetextfont.size = F;
@@ -1153,11 +1178,13 @@ function ppData(gd) {
   return D;
 }
 function ppRender(gd) {
+  ppSize(gd);
+  var w = PP.w, h = PP.h, scale = PP.scale;
   var holder = document.createElement('div');
   holder.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + PP.w + 'px;height:' + PP.h + 'px;';
   document.body.appendChild(holder);
   return Plotly.newPlot(holder, ppData(gd), ppLayout(gd), {staticPlot: true, displayModeBar: false})
-    .then(function(){ return Plotly.toImage(holder, {format: 'png', width: PP.w, height: PP.h, scale: PP.scale}); })
+    .then(function(){ return Plotly.toImage(holder, {format: 'png', width: w, height: h, scale: scale}); })
     .then(function(url){ Plotly.purge(holder); holder.remove(); return fetch(url).then(function(r){ return r.blob(); }); })
     .catch(function(e){ try { Plotly.purge(holder); } catch (x) {} holder.remove(); throw e; });
 }

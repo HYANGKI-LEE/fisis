@@ -370,6 +370,28 @@ def _grid(prefix, items, cols=COLUMNS):
     return f'<div class="grid" style="grid-template-columns:repeat({cols},1fr);">{cells}</div>'
 
 
+# 하위탭별 회사 비교 막대: 그 탭 그래프들의 항목을 지표 목록으로
+CBAR_TABS = {
+    "pf": [("pf_roa_q", "총자산이익률(ROA)", "%"), ("pf_roe_q", "자기자본이익률(ROE)", "%"), ("is_rev", "영업수익", "억원"), ("is_cost", "영업비용", "억원"),
+           ("is_net", "영업순수익", "억원"), ("pf_netm_q", "영업순수익률 (분기)", "%"), ("pf_netm_4", "영업순수익률 (4분기 누적)", "%"),
+           ("pf_share", "영업순수익 점유율", "%"), ("is_op", "영업이익 (분기)", "억원"), ("is_op_ltm", "영업이익 (4분기 누적)", "억원"),
+           ("pf_opm_q", "영업이익률 (분기)", "%"), ("pf_opm_4", "영업이익률 (4분기 누적)", "%"), ("is_ni", "당기순이익 (분기)", "억원"),
+           ("is_ni_ltm", "당기순이익 (4분기 누적)", "억원"), ("pf_ntm_q", "당기순이익률 (분기)", "%"), ("pf_ntm_4", "당기순이익률 (4분기 누적)", "%"),
+           ("pf_ptm_q", "세전이익률", "%"), ("pf_sga_q", "판관비/영업순수익", "%"), ("seg_brk", "브로커리지 (순영업수익 부문)", "억원"),
+           ("seg_brk_share", "브로커리지 비중", "%"), ("seg_ib", "IB", "억원"), ("seg_wm", "WM 및 기타 수수료", "억원"),
+           ("seg_int", "이자손익", "억원"), ("seg_fin", "금융상품 운용손익", "억원"), ("seg_etc", "기타영업손익", "억원")],
+    "aq": [("aq_nwatch", "순요주의이하여신/자기자본", "%"), ("aq_nsub", "순고정이하여신/자기자본", "%"), ("aq_watch_r", "요주의이하비율", "%"),
+           ("aq_sub_r", "고정이하비율", "%"), ("aq_cov", "대손충당금/고정이하", "%")],
+    "cp": [("cp_ncr", "순자본비율", "%"), ("cp_ncapr", "영업용순자본비율", "%"), ("cp_lev", "규제레버리지배율", "배"),
+           ("aq_nwatch", "순요주의이하여신/자기자본", "%")],
+    "lq": [("lq_ratio", "유동성비율", "%"), ("lq_assets", "유동성자산", "억원"), ("lq_liab", "유동성부채", "억원"), ("lq_gap", "유동성GAP", "억원")],
+}
+
+
+def _tab_cbar(prefix, name, quarters):
+    return _cbar(prefix, f"cb_{name}", "회사별 지표 비교", CBAR_TABS[name], quarters)
+
+
 def _cbar(prefix, key, title, metrics, quarters):
     opts_m = "".join(f'<option value="{k}">{n}</option>' for k, n, _ in metrics)
     opts_q = "".join(f'<option value="{q}"{" selected" if i == len(quarters) - 1 else ""}>{q}</option>' for i, q in enumerate(quarters))
@@ -377,7 +399,9 @@ def _cbar(prefix, key, title, metrics, quarters):
     return (
         f'<h4>{title}</h4><div class="kis-cbar-box">'
         '<div class="control-row"><label>지표 <select class="kis-cbar-metric" onchange="kisCbarChange(this)">' + opts_m + '</select></label>'
-        '<label>기준 분기 <select class="kis-cbar-q" onchange="kisCbarChange(this)">' + opts_q + '</select></label></div>'
+        '<label>기준 분기 <select class="kis-cbar-q" onchange="kisCbarChange(this)">' + opts_q + '</select></label>'
+        '<label>비교 분기 <select class="kis-cbar-q2" onchange="kisCbarChange(this)"><option value="">선택 안 함</option>'
+        + "".join(f'<option value="{q}">{q}</option>' for q in reversed(quarters)) + '</select></label></div>'
         '<div class="grid" style="grid-template-columns:1fr;"><div class="cell">'
         f'<div id="kis-{prefix}-{key}" class="plotly-chart kis-chart" data-key="{key}" data-type="cbar" data-name="{title}" data-unit="" '
         f"data-cbar='{json.dumps(spec, ensure_ascii=False)}'></div>"
@@ -510,11 +534,11 @@ def render_bodies(prefix: str, quarters: list[str], list_html: str = "") -> list
         "주요 지표": (ctl + _tables("주요 지표") + _cbar(prefix, "cb_key", "회사별 지표 비교", CBAR_KEY, quarters) + sec("key")
                   + '<h4>유효등급 보유 회사 산점도</h4>' + _grid(prefix, SECTIONS["key_sc"])),
         "최근 실적": (ctl + _cbar(prefix, "cb_perf", "회사별 실적 비교", CBAR_PERF, quarters) + sec("perf_trend") + _ctable("회사별 최신 실적")),
-        "수익성": (ctl + _tables("수익성") + '<h4>순영업수익 부문별 구성과 브로커리지 비중</h4>' + _grid(prefix, SECTIONS["seg"], cols=2)
+        "수익성": (ctl + _tables("수익성") + _tab_cbar(prefix, "pf", quarters) + '<h4>순영업수익 부문별 구성과 브로커리지 비중</h4>' + _grid(prefix, SECTIONS["seg"], cols=2)
                  + sec("pf")),
-        "자산건전성": ctl + _tables("자산건전성") + _ah_bar(prefix) + sec("aq"),
-        "자본적정성": ctl + _tables("자본적정성") + sec("cp"),
-        "유동성": ctl + _tables("유동성") + sec("lq"),
+        "자산건전성": ctl + _tables("자산건전성") + _tab_cbar(prefix, "aq", quarters) + _ah_bar(prefix) + sec("aq"),
+        "자본적정성": ctl + _tables("자본적정성") + _tab_cbar(prefix, "cp", quarters) + sec("cp"),
+        "유동성": ctl + _tables("유동성") + _tab_cbar(prefix, "lq", quarters) + sec("lq"),
         "파생결합증권": ctl + _tables("파생결합증권") + sec("dr"),
         "재무상태표": ctl + '<h4>자산·부채 구성 추이 (단위: 조원, 막대 위 숫자는 연말·최신 분기 합계)</h4>' + _grid(prefix, SECTIONS["bs_top"])
                      + _tables("재무상태표") + sec("bs"),
