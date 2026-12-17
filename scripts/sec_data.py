@@ -373,7 +373,8 @@ class SecData:
         below = below.where(total_ast.notna())
         watch = f0(Vt("요주의")) + below
         watch = watch.where(total_ast.notna())
-        allow = f0(A("D16")) + f0(A("H17")) + f0(A("B06"))
+        # 대손충당금: 대출채권 + 기타자산 + 증권 + CMA운용자산(종금) + 리스자산(종금)
+        allow = sum((f0(A(c)) for c in ("D16", "H17", "B06", "F05", "G03")), 0)
         allow = allow.where(asset.notna())
         # 자산 종류별: 분류대상 합계 / 고정이하(고정+회수의문+추정손실) / 요주의이하(요주의+고정이하) 금액
         for c in AH_CODES:
