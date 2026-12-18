@@ -525,6 +525,23 @@ def render_scatter_section(sector: str) -> str:
     )
 
 
+def render_sb_deposit_section(sector_key: str) -> str:
+    """한국은행 ECOS 월별 상호저축은행 정기예금(1년) 금리 (주요 지표 탭, 회사별 추이 위)."""
+    import ecos_rates
+    ecos_rates.refresh_sb_deposit()
+    rows = ecos_rates.load_sb_deposit()
+    if not rows:
+        return ""
+    data = {"m": [r["m"] for r in rows], "v": [r["v"] for r in rows]}
+    return (
+        '<h4>상호저축은행 정기예금(1년) 금리 추이 (월별)</h4>'
+        f'<script type="application/json" id="sbdep-{sector_key}">{json.dumps(data, separators=(",", ":"))}</script>'
+        f'<div id="sbDepChart-{sector_key}" class="plotly-chart" style="height:380px;"></div>'
+        '<p class="caption">한국은행 ECOS 비은행금융기관 수신금리(신규취급액 기준) 중 상호저축은행 정기예금(1년)이에요. 월평균 금리이고 FISIS 자료가 아니에요.</p>'
+        f'<script>renderSbDeposit("{sector_key}");</script>'
+    )
+
+
 def render_credit_rating_tab(sector_key: str, sector: str, kpi: pd.DataFrame, company_order: list[str],
                              kis_payload: dict | None = None) -> str:
     long_df = load_sector_long(sector)
@@ -601,7 +618,7 @@ def render_credit_rating_tab(sector_key: str, sector: str, kpi: pd.DataFrame, co
     prof_section = render_profitability_tab(kis_payload, sector_key) if kis_payload else ""
 
     return (
-        data_script + bar_section + scatter_section + prof_section + controls + trend_sections +
+        data_script + bar_section + scatter_section + prof_section + render_sb_deposit_section(sector_key) + controls + trend_sections +
         f'<script>initCrSector("{sector_key}");</script>'
     )
 
@@ -1298,6 +1315,18 @@ function renderTable(sector) {
 
 var CR_RANGE = {};
 
+function renderSbDeposit(sector) {
+  var el = document.getElementById('sbdep-' + sector);
+  if (!el) return;
+  var d = JSON.parse(el.textContent);
+  var x = d.m.map(function(m){ return m.slice(0, 4) + '-' + m.slice(4, 6) + '-01'; });
+  plotReact('sbDepChart-' + sector, [{x: x, y: d.v, type: 'scatter', mode: 'lines', name: '상호저축은행 정기예금(1년)',
+      line: {color: '#2980B9', width: 2.6}, hovertemplate: '%{x|%Y.%m}<br>정기예금(1년) %{y:.2f}%<extra></extra>'}], {
+    height: 380, margin: {t: 20, b: 50, l: 55, r: 15}, hovermode: 'x unified',
+    xaxis: {type: 'date', tickformat: '%Y.%m', tickfont: {size: 10}, hoverformat: '%Y.%m'},
+    yaxis: {ticksuffix: '%', rangemode: 'tozero'}, showlegend: false
+  }, {displaylogo: false, responsive: true});
+}
 function initCrSector(sector) {
   var el = document.getElementById('data-' + sector);
   if (!el) return;

@@ -97,7 +97,45 @@ def refresh(full: bool = False, verbose: bool = True) -> int:
     return len(rows)
 
 
+# ---- 월별: 비은행금융기관 수신금리(신규취급액 기준) 121Y004 중 상호저축은행 정기예금(1년)
+SB_CSV = ROOT / "data" / "ecos_sb_deposit.csv"
+SB_START = "200801"
+
+
+def load_sb_deposit() -> list[dict]:
+    if not SB_CSV.exists():
+        return []
+    with open(SB_CSV, encoding="utf-8") as f:
+        return [{"m": r["month"], "v": float(r["rate"])} for r in csv.DictReader(f)]
+
+
+def refresh_sb_deposit(verbose: bool = True) -> int:
+    """월별 저축은행 정기예금(1년) 금리를 통째로 다시 받아 data/ecos_sb_deposit.csv 에 저장 (월별이라 호출 1번). 실패하면 기존 파일 유지."""
+    key = _key()
+    if not key:
+        return len(load_sb_deposit())
+    end = dt.date.today().strftime("%Y%m")
+    try:
+        url = f"https://ecos.bok.or.kr/api/StatisticSearch/{key}/json/kr/1/1000/121Y004/M/{SB_START}/{end}/BEBBBE01"
+        d = json.loads(urllib.request.urlopen(url, timeout=90).read().decode("utf-8"))
+        rows = d["StatisticSearch"]["row"]
+    except Exception as e:   # noqa: BLE001
+        if verbose:
+            print("ECOS 저축은행 정기예금 금리 갱신 실패(기존 파일 사용):", str(e).replace(key, "***")[:160])
+        return len(load_sb_deposit())
+    out = sorted((r["TIME"], float(r["DATA_VALUE"])) for r in rows if r.get("DATA_VALUE") not in ("", None))
+    SB_CSV.parent.mkdir(parents=True, exist_ok=True)
+    with open(SB_CSV, "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["month", "rate"])
+        w.writerows(out)
+    if verbose:
+        print(f"저축은행 정기예금(1년) 금리 {len(out)}개월 ({out[0][0]} ~ {out[-1][0]})")
+    return len(out)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--full", action="store_true")
     refresh(ap.parse_args().full)
+    refresh_sb_deposit()
