@@ -806,6 +806,16 @@ def render_statement_tab(sector_key: str, sector: str, kind: str) -> str:
     controls = f'{basis_ctl}<p class="caption" id="isCaption-{sector_key}"></p>'
     main_title = "손익 흐름" if kind == "is" else "자산 vs 부채 및 자본"
     pie_title = "수익 / 비용 구성" if kind == "is" else "자산 / 부채 및 자본 구성 비중 (업권 전체 vs 선택 회사)"
+    extra = ""
+    if kind == "bs" and sector == "상호저축은행":   # 수익증권 = 단기매매증권(수익증권) + 매도가능증권(수익증권)
+        extra = (
+            '<h4>수익증권 추이와 총자산 대비 비중</h4>'
+            '<div class="grid" style="grid-template-columns:repeat(3,1fr);">'
+            f'<div class="cell"><div id="isBene-{sector_key}" class="plotly-chart"></div>'
+            '<p class="caption">수익증권 = 단기매매증권(수익증권) + 매도가능증권(수익증권)이에요(FISIS 요약재무상태표). '
+            '비중은 같은 시점 총자산 대비예요. 위에서 고른 회사와 기간을 따라가요.</p></div>'
+            '<div class="cell"></div><div class="cell"></div></div>'
+        )
     body = (
         f'<h4>{main_title}</h4>'
         f'<div id="isMain-{sector_key}" class="plotly-chart"></div>'
@@ -814,6 +824,7 @@ def render_statement_tab(sector_key: str, sector: str, kind: str) -> str:
         f'<div class="cell"><div id="isPie0-{sector_key}" class="plotly-chart"></div></div>'
         f'<div class="cell"><div id="isPie1-{sector_key}" class="plotly-chart"></div></div>'
         '</div>'
+        + extra +
         f'<h4>{cfg["title"]} <span class="caption" style="font-weight:normal;">(단위: 억원 · ▼/▶를 눌러 세부 항목 접기/펼치기)</span></h4>'
         f'<div style="overflow-x:auto;"><table class="data-table is-table" id="isTable-{sector_key}">'
         f'<thead><tr><th>항목</th><th>금액</th><th>{cfg["baseLabel"]}</th>'
@@ -1398,11 +1409,13 @@ function plotReact(id, data, layout, cfg) {
     }
   });
   if (window.ppButtons) cfg = Object.assign({}, cfg || {}, {modeBarButtonsToAdd: window.ppButtons()});   // 모든 차트에 '이미지 복사' 버튼
+  el.style.height = layout.height ? layout.height + 'px' : '';   // 컨테이너 높이를 고정해 탭 전환 시 resize로 높이가 0으로 접히지 않게
   return Plotly.react(id, data, layout, cfg);
 }
 function emptyChartMsg(id, msg) {
   var el = document.getElementById(id);
   if (window.Plotly) Plotly.purge(el);
+  el.style.height = '';
   el.innerHTML = '<p class="caption" style="padding:40px 0;text-align:center;">' + msg + '</p>';
 }
 
@@ -1647,6 +1660,7 @@ function onIsChange(sector) {
   renderIsCaption(sector);
   if (data.kind === 'is') renderIsWaterfall(sector); else renderBsStack(sector);
   if (data.kind === 'bs') renderBsShare(sector); else renderIsPies(sector);
+  if (data.kind === 'bs' && document.getElementById('isBene-' + sector)) renderBsBene(sector);
   renderIsTable(sector);
 }
 
@@ -1724,6 +1738,34 @@ function renderBsStack(sector) {
   plotReact(id, traces, {
     barmode: 'stack', height: 440, margin: {t: 20, r: 20, b: 40, l: 70},
     yaxis: {title: '억원', tickformat: ','}, showlegend: false
+  }, {displaylogo: false, responsive: true});
+}
+
+// 수익증권 잔액(막대, 억원)과 총자산 대비 비중(꺾은선, 우축). 선택 회사·선택 기간을 따름
+function renderBsBene(sector) {
+  var st = IS_STATE[sector], data = st.data, id = 'isBene-' + sector;
+  var qs = [];
+  if (window.KIS) kisIndices().forEach(function(i){ var k = data.quarters.indexOf(KIS.d.quarters[i]); if (k >= 0) qs.push(k); });
+  else data.quarters.forEach(function(_, k){ qs.push(k); });
+  var x = [], bar = [], pct = [], any = false;
+  qs.forEach(function(k){
+    var a = isValue(st, st.company, 'a_A213', k, 'q'), b = isValue(st, st.company, 'a_A223', k, 'q');
+    var tot = isValue(st, st.company, 'a_A', k, 'q');
+    var v = (a === null && b === null) ? null : (a || 0) + (b || 0);
+    x.push(data.quarters[k]);
+    bar.push(v === null ? null : v / 100);
+    pct.push(v === null || !tot ? null : v / tot * 100);
+    if (v !== null) any = true;
+  });
+  if (!any) { emptyChartMsg(id, '이 기간엔 수익증권 데이터가 없어요.'); return; }
+  plotReact(id, [
+    {x: x, y: bar, type: 'bar', name: '수익증권(억원)', marker: {color: '#2980B9'}, hovertemplate: '%{x}<br>수익증권 %{y:,.0f}억원<extra></extra>'},
+    {x: x, y: pct, type: 'scatter', mode: 'lines', yaxis: 'y2', name: '총자산 대비 비중(우, %)', connectgaps: true,
+     line: {color: '#E8312F', width: 2.6}, hovertemplate: '%{x}<br>총자산 대비 %{y:.1f}%<extra></extra>'}
+  ], {
+    height: 380, margin: {t: 70, b: 60, l: 60, r: 45}, xaxis: kisXAxis ? kisXAxis(x.length) : {},
+    yaxis: {tickformat: ','}, yaxis2: {overlaying: 'y', side: 'right', showgrid: false, ticksuffix: '%', rangemode: 'tozero'},
+    legend: {orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom', font: {size: 10}}
   }, {displaylogo: false, responsive: true});
 }
 
