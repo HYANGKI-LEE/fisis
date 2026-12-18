@@ -532,12 +532,21 @@ def render_sb_deposit_section(sector_key: str) -> str:
     rows = ecos_rates.load_sb_deposit()
     if not rows:
         return ""
-    data = {"m": [r["m"] for r in rows], "v": [r["v"] for r in rows]}
+    # 국고채 3년: 일별(data/ecos_rates.csv)을 월평균으로
+    ktb: dict[str, list[float]] = {}
+    for r in ecos_rates.load():
+        if r["ktb3"] is not None:
+            ktb.setdefault(r["date"][:4] + r["date"][5:7], []).append(r["ktb3"])
+    data = {"m": [r["m"] for r in rows], "v": [r["v"] for r in rows],
+            "k": [round(sum(ktb[r["m"]]) / len(ktb[r["m"]]), 3) if r["m"] in ktb else None for r in rows]}
     return (
-        '<h4>상호저축은행 정기예금(1년) 금리 추이 (월별)</h4>'
+        '<h4>상호저축은행 정기예금(1년) 금리와 국고채 3년 (월별)</h4>'
         f'<script type="application/json" id="sbdep-{sector_key}">{json.dumps(data, separators=(",", ":"))}</script>'
-        f'<div id="sbDepChart-{sector_key}" class="plotly-chart" style="height:380px;"></div>'
-        '<p class="caption">한국은행 ECOS 비은행금융기관 수신금리(신규취급액 기준) 중 상호저축은행 정기예금(1년)이에요. 월평균 금리이고 FISIS 자료가 아니에요.</p>'
+        '<div class="grid" style="grid-template-columns:repeat(3,1fr);"><div class="cell">'
+        f'<div id="sbDepChart-{sector_key}" class="plotly-chart"></div>'
+        '<p class="caption">한국은행 ECOS 자료예요(FISIS 아님). 정기예금(1년)은 비은행금융기관 수신금리(신규취급액 기준) 월평균이고, '
+        '국고채 3년은 ECOS 일별 시장금리를 월평균한 값이에요.</p></div>'
+        '<div class="cell"></div><div class="cell"></div></div>'
         f'<script>renderSbDeposit("{sector_key}");</script>'
     )
 
@@ -1331,11 +1340,15 @@ function renderSbDeposit(sector) {
   if (!el) return;
   var d = JSON.parse(el.textContent);
   var x = d.m.map(function(m){ return m.slice(0, 4) + '-' + m.slice(4, 6) + '-01'; });
-  plotReact('sbDepChart-' + sector, [{x: x, y: d.v, type: 'scatter', mode: 'lines', name: '상호저축은행 정기예금(1년)',
-      line: {color: '#2980B9', width: 2.6}, hovertemplate: '%{x|%Y.%m}<br>정기예금(1년) %{y:.2f}%<extra></extra>'}], {
-    height: 380, margin: {t: 20, b: 50, l: 55, r: 15}, hovermode: 'x unified',
-    xaxis: {type: 'date', tickformat: '%Y.%m', tickfont: {size: 10}, hoverformat: '%Y.%m'},
-    yaxis: {ticksuffix: '%', rangemode: 'tozero'}, showlegend: false
+  var traces = [{x: x, y: d.v, type: 'scatter', mode: 'lines', name: '저축은행 정기예금(1년)',
+      line: {color: '#2980B9', width: 2.6}, hovertemplate: '%{x|%Y.%m}<br>저축은행 정기예금(1년) %{y:.2f}%<extra></extra>'}];
+  if (d.k) traces.push({x: x, y: d.k, type: 'scatter', mode: 'lines', name: '국고채 3년', connectgaps: true,
+      line: {color: '#E8312F', width: 2.2}, hovertemplate: '%{x|%Y.%m}<br>국고채 3년 %{y:.2f}%<extra></extra>'});
+  plotReact('sbDepChart-' + sector, traces, {
+    height: 380, margin: {t: 50, b: 55, l: 50, r: 10}, hovermode: 'x unified',
+    xaxis: {type: 'date', tickformat: '%Y', tickfont: {size: 10}, hoverformat: '%Y.%m'},
+    yaxis: {ticksuffix: '%', rangemode: 'tozero'},
+    legend: {orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom', font: {size: 10}}
   }, {displaylogo: false, responsive: true});
 }
 function initCrSector(sector) {
