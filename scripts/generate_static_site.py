@@ -461,7 +461,7 @@ def render_scatter_section(sector: str) -> str:
             hovertemplate="%{customdata}<br>대출금리 %{x:.2f}% / " + col + " %{y:.2f}%<extra></extra>"))
         slope, icpt, _ = fits[col]
         fig.add_trace(go.Scatter(
-            x=xs, y=slope * xs + icpt, mode="lines", line=dict(color=color, dash="dot", width=3),
+            x=xs, y=slope * xs + icpt, mode="lines", line=dict(color=color, width=3),
             hoverinfo="skip", showlegend=False))
     for i, (col, color) in enumerate((("경상이익률", navy), ("대손비용률", blue))):
         fig.add_annotation(xref="paper", yref="paper", x=0.06, y=0.97 - i * 0.07, showarrow=False,
@@ -493,7 +493,7 @@ def render_scatter_section(sector: str) -> str:
             customdata=[short(c) for c in d["회사"]],
             hovertemplate="%{customdata}<br>대출금리 %{x:.2f}% / 대손 차감 후 경상이익률 %{y:.2f}%<extra></extra>"))
         f.add_trace(go.Scatter(
-            x=xr, y=slope * xr + icpt, mode="lines", line=dict(color="#C0504D", dash="dot", width=3),
+            x=xr, y=slope * xr + icpt, mode="lines", line=dict(color="#C0504D", width=3),
             hoverinfo="skip", showlegend=False))
         f.add_annotation(xref="paper", yref="paper", x=0.06, y=0.97, showarrow=False,
                          text=f"<b>R² = {r2:.4f}</b>", font=dict(color="#C0504D", size=14), xanchor="left")
@@ -1312,6 +1312,7 @@ function onCrChange(sector) { renderCrBarChart(sector); renderAllCrTrends(sector
 // emptyChartMsg가 넣어둔 안내 문구가 남아 있으면 지우고 그려야 차트가 문구 위에 겹쳐 그려지지 않음
 function plotReact(id, data, layout, cfg) {
   var el = document.getElementById(id);
+  (data || []).forEach(function(t){ if (t && t.line && t.line.dash && t.line.dash !== 'solid') t.line.dash = 'solid'; });   // 점선 없이 전부 실선
   if (el.querySelector('p.caption')) el.innerHTML = '';
   layout = Object.assign({plot_bgcolor: 'white', paper_bgcolor: 'white'}, layout || {});
   layout.font = Object.assign({size: 11, color: '#333'}, layout.font || {});
@@ -1507,10 +1508,10 @@ function renderCrTrend(sector, i, metric) {
   var crTraces = [];
   if (metric !== '총자산시장점유율') {   // 시장점유율의 업권 평균은 의미가 없어서 제외
     crTraces.push({x:quarters, y:avgVals, mode:'lines+markers', connectgaps:true, name:'업권 평균',
-                   line:{color:'#999', dash:'dot'}});
+                   line:{color:'#999'}});
     if (data.rated && data.rated.length) {   // 회사를 고르면 신평사 유효등급 보유사 평균도 같이 표시
       crTraces.push({x:quarters, y:groupAverage(data, metric, idx, data.rated), mode:'lines+markers', connectgaps:true,
-                     name:'신평사 유효등급 ' + data.rated.length + '개사 평균', line:{color:'#B0B0B0', dash:'dash'}});
+                     name:'신평사 유효등급 ' + data.rated.length + '개사 평균', line:{color:'#B0B0B0'}});
     }
   }
   crTraces.push({x:quarters, y:companyVals, mode:'lines+markers', connectgaps:true, name:shortName(sector, company),
@@ -1861,7 +1862,7 @@ function renderProf(scope) {
     {x: x, y: pick(d.roa), type: 'scatter', mode: 'lines+markers', name: 'ROA(연율화)', connectgaps: true,
      line: {color: '#2980B9', width: 2.5}, hovertemplate: '%{x}<br>ROA %{y:.2f}%<extra></extra>'},
     {x: x, y: pick(d.roa4), type: 'scatter', mode: 'lines+markers', name: 'ROA(4분기누적)', connectgaps: true,
-     line: {color: '#85C1E9', width: 2, dash: 'dot'}, visible: roa4Visible,
+     line: {color: '#85C1E9', width: 2}, visible: roa4Visible,
      hovertemplate: '%{x}<br>ROA(4분기누적) %{y:.2f}%<extra></extra>'},
     {x: x, y: pick(d.rate), type: 'scatter', mode: 'lines+markers', name: '기준금리(우축·역축)', yaxis: 'y2',
      line: {color: '#E67E73', width: 2.5, shape: 'hv'}, hovertemplate: '%{x}<br>기준금리 %{y:.2f}%<extra></extra>'}
