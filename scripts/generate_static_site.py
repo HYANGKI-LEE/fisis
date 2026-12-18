@@ -525,7 +525,7 @@ def render_scatter_section(sector: str) -> str:
     )
 
 
-def render_sb_deposit_section(sector_key: str) -> str:
+def render_sb_deposit_section(sector_key: str, kis_payload: dict | None = None) -> str:
     """한국은행 ECOS 월별 상호저축은행 정기예금(1년) 금리 (주요 지표 탭, 회사별 추이 위)."""
     import ecos_rates
     ecos_rates.refresh_sb_deposit()
@@ -539,14 +539,25 @@ def render_sb_deposit_section(sector_key: str) -> str:
             ktb.setdefault(r["date"][:4] + r["date"][5:7], []).append(r["ktb3"])
     data = {"m": [r["m"] for r in rows], "v": [r["v"] for r in rows],
             "k": [round(sum(ktb[r["m"]]) / len(ktb[r["m"]]), 3) if r["m"] in ktb else None for r in rows]}
+    # 저축은행 전체 NIM(분기, 한신평 Data Package 산식 - FISIS 계산): 분기 마지막 달 1일 위치에 찍는다
+    nim_cell = ""
+    if kis_payload:
+        s_all = kis_payload["series"].get(kis_payload["allLabel"], {}).get("pf_nim")
+        if s_all:
+            qs = [(q, v) for q, v in zip(kis_payload["quarters"], s_all) if v is not None and q >= "2008.Q1"]
+            data["nq"] = [f"{q[:4]}-{int(q[-1]) * 3:02d}-01" for q, _ in qs]
+            data["nv"] = [round(v, 3) for _, v in qs]
+            nim_cell = (f'<div class="cell"><div id="sbNimChart-{sector_key}" class="plotly-chart"></div>'
+                        '<p class="caption">국고채 3년은 ECOS 일별 금리의 월평균(왼쪽 축)이고, 저축은행 전체 NIM은 FISIS로 계산한 분기 값(오른쪽 축)이에요. '
+                        'NIM = (이자수익 - 이자비용) × 4 ÷ 이자수익자산 분기 평잔이에요.</p></div>')
     return (
-        '<h4>상호저축은행 정기예금(1년) 금리와 국고채 3년 (월별)</h4>'
+        '<h4>시장금리와 저축은행: 정기예금(1년) 금리 · 국고채 3년 · NIM</h4>'
         f'<script type="application/json" id="sbdep-{sector_key}">{json.dumps(data, separators=(",", ":"))}</script>'
         '<div class="grid" style="grid-template-columns:repeat(3,1fr);"><div class="cell">'
         f'<div id="sbDepChart-{sector_key}" class="plotly-chart"></div>'
         '<p class="caption">한국은행 ECOS 자료예요(FISIS 아님). 정기예금(1년)은 비은행금융기관 수신금리(신규취급액 기준) 월평균이고, '
         '국고채 3년은 ECOS 일별 시장금리를 월평균한 값이에요.</p></div>'
-        '<div class="cell"></div><div class="cell"></div></div>'
+        + (nim_cell or '<div class="cell"></div>') + '<div class="cell"></div></div>'
         f'<script>renderSbDeposit("{sector_key}");</script>'
     )
 
@@ -627,7 +638,7 @@ def render_credit_rating_tab(sector_key: str, sector: str, kpi: pd.DataFrame, co
     prof_section = render_profitability_tab(kis_payload, sector_key) if kis_payload else ""
 
     return (
-        data_script + bar_section + scatter_section + prof_section + render_sb_deposit_section(sector_key) + controls + trend_sections +
+        data_script + bar_section + scatter_section + prof_section + render_sb_deposit_section(sector_key, kis_payload) + controls + trend_sections +
         f'<script>initCrSector("{sector_key}");</script>'
     )
 
@@ -1350,6 +1361,20 @@ function renderSbDeposit(sector) {
     yaxis: {ticksuffix: '%', rangemode: 'tozero'},
     legend: {orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom', font: {size: 10}}
   }, {displaylogo: false, responsive: true});
+  if (d.nq && document.getElementById('sbNimChart-' + sector)) {
+    plotReact('sbNimChart-' + sector, [
+      {x: x, y: d.k, type: 'scatter', mode: 'lines', name: '국고채 3년(좌)', connectgaps: true, line: {color: '#2B2D6E', width: 2.4},
+       hovertemplate: '%{x|%Y.%m}<br>국고채 3년 %{y:.2f}%<extra></extra>'},
+      {x: d.nq, y: d.nv, type: 'scatter', mode: 'lines', yaxis: 'y2', name: '저축은행 NIM(우)', connectgaps: true, line: {color: '#E8312F', width: 2.6},
+       hovertemplate: '%{x|%Y.%m}<br>저축은행 NIM %{y:.2f}%<extra></extra>'}
+    ], {
+      height: 380, margin: {t: 50, b: 55, l: 50, r: 45}, hovermode: 'x unified',
+      xaxis: {type: 'date', tickformat: '%Y', tickfont: {size: 10}, hoverformat: '%Y.%m'},
+      yaxis: {ticksuffix: '%', rangemode: 'tozero'},
+      yaxis2: {overlaying: 'y', side: 'right', ticksuffix: '%', showgrid: false, rangemode: 'tozero'},
+      legend: {orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom', font: {size: 10}}
+    }, {displaylogo: false, responsive: true});
+  }
 }
 function initCrSector(sector) {
   var el = document.getElementById('data-' + sector);
