@@ -254,10 +254,10 @@ function kisRenderMulti(el, ser, idx) {
             hovertemplate: '%{x}<br>' + sp.n + ' %{y:' + fmt + '}' + unit + '<extra></extra>'};
   });
   plotReact(el.id, traces, {
-    height: 352, margin: {t: 50, b: 60, l: 60, r: 10}, title: kisTitle(el),
+    height: specs.length >= 4 ? 395 : 352, margin: {t: specs.length >= 4 ? 110 : 50, b: 60, l: 60, r: 10}, title: kisTitle(el),
     xaxis: kisXAxis(x.length),
     yaxis: {tickformat: unit === '억원' ? ',' : undefined, ticksuffix: unit === '%' ? '%' : ''},
-    legend: {}
+    legend: specs.length >= 4 ? {orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom', font: {size: 9}, entrywidthmode: 'fraction', entrywidth: 0.33, itemwidth: 30} : {}
   }, {displaylogo: false, responsive: true});
 }
 

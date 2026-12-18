@@ -92,6 +92,9 @@ TAB_TABLES = {
             _r("유가증권 비중", "pct", "mix_sec"), _r("영업자산 비중", "pct", "mix_oper"), _r("가계대출금/대출채권", "pct", "loan_houser"),
             _r("리스 중 운용·렌탈 비중", "pct", "lease_oprate"),
             _r("총자산 증가율(전년말 대비)", "pct", "gr_asset"), _r("총자산 증가율(전년 동기 대비)", "pct", "gr_asset_y"), _r("영업자산 증가율(전년말 대비)", "pct", "gr_oper"),
+            _r("영업자산 증가율(전년 동기 대비)", "pct", "gry_oper"), _r("대출채권 증가율(전년 동기 대비)", "pct", "gry_loan"),
+            _r("할부금융자산 증가율(전년 동기 대비)", "pct", "gry_inst"), _r("리스자산 증가율(전년 동기 대비)", "pct", "gry_lease"),
+            _r("신기술금융자산 증가율(전년 동기 대비)", "pct", "gry_newt"),
             _r("총자산 점유율", "pct", "ms_asset"), _r("영업자산 점유율", "pct", "ms_oper"), _r("할부금융자산 점유율", "pct", "ms_inst"),
             _r("리스자산 점유율", "pct", "ms_lease"), _r("대출채권 점유율", "pct", "ms_loan"),
         ],
@@ -207,6 +210,9 @@ SECTIONS = {
         ("am_stack", "영업자산 구성", "조원", "stackj", {"top": 1, "bars": [
             {"k": "bs_loan", "n": "대출채권", "c": "#2B2D6E"}, {"k": "bs_inst", "n": "할부금융자산", "c": "#4472C4"},
             {"k": "bs_lease", "n": "리스자산", "c": "#ED7D31"}, {"k": "bs_newt", "n": "신기술금융자산", "c": "#70AD47"}, {"k": "bs_card", "n": "카드자산", "c": "#BFBFBF"}]}),
+        ("am_grow", "영업자산별 증가율 (YoY)", "%", "multi", [
+            ("gry_oper", "영업자산 합계", "#333333"), ("gry_loan", "대출채권", "#2B2D6E"), ("gry_inst", "할부금융자산", "#4472C4"),
+            ("gry_lease", "리스자산", "#ED7D31"), ("gry_newt", "신기술금융자산", "#70AD47")]),
         ("am_oper", "영업자산", "억원", "bar", None),
         _c("am_gr", "총자산 증가율 (전년 동기)", "gr_asset_y", gray=False),
         _c("am_loan", "대출채권 비중 (총자산 대비)", "mix_loan"), _c("am_inst", "할부금융자산 비중", "mix_inst"), _c("am_lease", "리스자산 비중", "mix_lease"),

@@ -223,6 +223,9 @@ class CapitalData:
         add_ratio("gr_asset_y", asset - a_ly, a_ly)
         pf_o = self._prev_fye(oper)
         add_ratio("gr_oper", oper - pf_o, pf_o)
+        for k, v in (("oper", oper), ("loan", loan), ("inst", inst), ("lease", lease), ("newt", newt)):   # 영업자산별 전년 동기 대비
+            v_ly = v.shift(4, axis=1)
+            add_ratio(f"gry_{k}", v - v_ly, v_ly.where(v_ly > 0))
         add_share("ms_asset", asset)
         add_share("ms_oper", oper)
         add_share("ms_inst", inst)
