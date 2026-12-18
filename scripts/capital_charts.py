@@ -326,6 +326,8 @@ def render_controls() -> str:
 
 
 def _cell(prefix, key, name, unit, kind, extra):
+    if kind == "empty":
+        return '<div class="cell"></div>'
     attrs = ""
     if kind in ("dual", "cmp3", "cmp3m", "stackj", "scatter", "allco", "rspread"):
         attrs = f" data-{kind}='{json.dumps(extra, ensure_ascii=False)}'"
@@ -409,13 +411,13 @@ def render_list_tab(rows: list[dict], qlabel: str) -> str:
     )
 
 
-# 수익성 추이 위의 2열 차트: 총자산·증가율 / 운용수익률·조달비용률과 그 차이
+# 수익성 추이 위의 3열 차트(셋째 칸은 비움): 총자산·증가율 / 운용수익률·조달비용률과 그 차이
 PF_TOP = [
     ("pf_top_asset", "총자산과 증가율(YoY)", "억원 / %", "dual",
-     {"bar": "bs_asset", "line": "gr_asset_y", "bn": "총자산", "ln": "총자산 증가율(YoY, 우)", "h": 410}),
+     {"bar": "bs_asset", "line": "gr_asset_y", "bn": "총자산", "ln": "총자산 증가율(YoY, 우)", "h": 360}),
     ("pf_top_spread", "운용수익률·조달비용률·이자마진율", "%", "rspread",
      {"a": {"k": "pf_yield", "n": "운용수익률", "c": BLUE}, "b": {"k": "pf_fund", "n": "조달비용률", "c": RED},
-      "bar": {"n": "이자마진율(차이)", "c": "#BFD3E6"}, "h": 410}),
+      "bar": {"n": "이자마진율(차이)", "c": "#BFD3E6"}, "h": 360}),
 ]
 
 
@@ -434,7 +436,7 @@ def render_bodies(prefix: str, quarters: list[str], list_html: str = "") -> list
     bodies = {
         "주요 지표": ctl + _tables("주요 지표") + _cbar(prefix, "cb_key", "회사별 지표 비교", CBAR_KEY, quarters) + sec("key"),
         "최근 실적": ctl + _cbar(prefix, "cb_perf", "회사별 실적 비교", CBAR_PERF, quarters) + sec("perf_trend") + _ctable("회사별 최신 실적"),
-        "수익성": (ctl + _tables("수익성") + '<h4>총자산 성장과 운용·조달 금리</h4>' + _grid(prefix, PF_TOP, cols=2) + sec("pf")),
+        "수익성": (ctl + _tables("수익성") + '<h4>총자산 성장과 운용·조달 금리</h4>' + _grid(prefix, PF_TOP + [("pf_top_empty", "", "", "empty", None)], cols=3) + sec("pf")),
         "자산구성": ctl + _tables("자산구성") + sec("am"),
         "자산건전성": ctl + _tables("자산건전성") + sec("aq"),
         "자본적정성": ctl + _tables("자본적정성") + sec("cp"),

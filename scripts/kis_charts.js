@@ -553,7 +553,8 @@ function kisRenderDual(el, ser, idx) {
   }
   plotReact(el.id, traces, {
     height: cfg.h || 340, margin: {t: cfg.h ? 95 : 50, b: 60, l: 60, r: 45}, title: kisTitle(el), xaxis: kisXAxis(x.length),
-    yaxis: {tickformat: ','}, yaxis2: {overlaying: 'y', side: 'right', showgrid: false, ticksuffix: '%'}, legend: {}
+    yaxis: {tickformat: ','}, yaxis2: {overlaying: 'y', side: 'right', showgrid: false, ticksuffix: '%'},
+    legend: cfg.h ? {orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom', font: {size: 11}} : {}
   }, {displaylogo: false, responsive: true});
 }
 
