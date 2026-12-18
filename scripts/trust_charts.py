@@ -412,6 +412,22 @@ def render_list_tab(rows: list[dict], qlabel: str) -> str:
     )
 
 
+def _perf_bars(prefix):
+    title = "영업수익·대손비용·당기순이익"
+    return (
+        f'<h4>{title}</h4><div class="kis-perf-box">'
+        '<div class="period-bar kis-perf-mode"><span class="period-label">보기</span>'
+        '<button data-mode="q" onclick="kisPerfMode(this)">분기별</button>'
+        '<button data-mode="y" class="active" onclick="kisPerfMode(this)">연도별</button></div>'
+        '<div class="grid" style="grid-template-columns:1fr;"><div class="cell">'
+        f'<div id="kis-{prefix}-perfbars" class="plotly-chart kis-chart" data-key="perfbars" data-type="perfbars" data-perfbars="1" data-mode="y" '
+        f'data-name="{title}" data-unit="억원"></div>'
+        '<p class="caption">위에서 고른 회사(기본은 부동산신탁 전체) 기준이에요. 영업수익은 충당금·대손충당금 환입액을 뺀 값이에요. '
+        '대손비용 = 대손상각비 등 + 기타대손상각비 + 충당금전입액 - 환입액이라서, 표의 "대손비용"에 "기타충당금적립"을 더한 값이에요. '
+        '연도별은 연간 누계이고, 마지막 해가 끝나지 않았으면 전년 같은 기간과 나란히 보여요.</p></div></div></div>'
+    )
+
+
 def render_bodies(prefix: str, quarters: list[str], list_html: str = "") -> list[str]:
     ctl = render_controls()
 
@@ -426,7 +442,7 @@ def render_bodies(prefix: str, quarters: list[str], list_html: str = "") -> list
     bodies = {
         "주요 지표": ctl + _tables("주요 지표") + _cbar(prefix, "cb_key", "회사별 지표 비교", CBAR_KEY, quarters) + sec("key"),
         "최근 실적": ctl + _cbar(prefix, "cb_perf", "회사별 실적 비교", CBAR_PERF, quarters) + sec("perf_trend") + _ctable("회사별 최신 실적"),
-        "수익성": ctl + _tables("수익성") + sec("pf"),
+        "수익성": ctl + _tables("수익성") + _perf_bars(prefix) + sec("pf"),
         "자산건전성": ctl + _tables("자산건전성") + sec("aq"),
         "자본적정성": ctl + _tables("자본적정성") + sec("cp"),
         "유동성": ctl + _tables("유동성") + sec("lq"),

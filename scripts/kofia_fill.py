@@ -96,7 +96,10 @@ def fill(df: pd.DataFrame, qcols: list[str], sector: str, upto: str | None = Non
         nz_hit = (np.abs(Km[:, nz] - v[nz]) <= TOL).mean(axis=1)
         all_hit = (np.abs(Km[:, ok] - v[ok]) <= TOL).mean(axis=1)
         j = int(np.lexsort((all_hit, nz_hit))[-1])
-        if nz_hit[j] >= 0.95 and all_hit[j] >= 0.98:
+        last = slice(len(comps) * (len(learn) - 1), None)                 # 대조 분기 중 가장 최근 것
+        recent_ok, recent_nz = ok[last], nz[last]
+        recent_exact = recent_nz.sum() >= 3 and (np.abs(Km[j, last][recent_ok] - v[last][recent_ok]) <= TOL).all()
+        if (nz_hit[j] >= 0.95 and all_hit[j] >= 0.98) or (recent_exact and nz_hit[j] >= 0.9):
             mapping[key] = accounts[j]
 
     # 값이 없어서 대조 못 한 (항상 0인) 행은 0으로 둔다

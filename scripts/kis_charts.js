@@ -98,6 +98,62 @@ function kisCustomApply(btn) {
   kisRenderVisible();
 }
 
+// 영업수익·대손비용·당기순이익 막대: 연도별(연간 누계 + 진행 중인 해는 전년 동기와 비교) / 분기별(당분기)
+function kisPerfMode(btn) {
+  if (!kisInit()) return;
+  var box = btn.closest('.kis-perf-box'), el = box.querySelector('.kis-chart');
+  box.querySelectorAll('.kis-perf-mode button').forEach(function(b){ b.classList.toggle('active', b === btn); });
+  el.dataset.mode = btn.dataset.mode; el.dataset.v = '';
+  kisRenderVisible();
+}
+function kisRenderPerfBars(el, ser, idx) {
+  var Q = KIS.d.quarters, yearly = el.dataset.mode === 'y', sfx = yearly ? '_ytd' : '';
+  var at = function(key, i){ var a = ser[key + sfx]; return i === null || !a || a[i] === undefined ? null : a[i]; };
+  var pts = [];
+  if (!yearly) {
+    pts = idx.map(function(i){ return {x: Q[i], i: i}; });
+  } else {
+    idx.forEach(function(i){ if (Q[i].slice(-2) === 'Q4') pts.push({x: Q[i].slice(0, 4), i: i}); });
+    var last = idx[idx.length - 1];
+    if (last !== undefined && Q[last].slice(-2) !== 'Q4') {
+      var yr = +Q[last].slice(0, 4), n = +Q[last].slice(-1);
+      var label = function(y){ return String(y).slice(2) + '.' + (n === 1 ? '1Q' : '1~' + n + 'Q'); };
+      var prev = Q.indexOf((yr - 1) + '.Q' + n);
+      if (pts.length) pts.push({x: ' ', i: null});              // 연간과 누계 사이 빈 칸
+      if (prev >= 0) pts.push({x: label(yr - 1), i: prev});
+      pts.push({x: label(yr), i: last});
+    }
+  }
+  pts.forEach(function(p){
+    var d = at('is_dae', p.i), o = at('is_provoth', p.i);
+    p.rev = at('is_rev', p.i); p.ni = at('is_ni', p.i);
+    p.dae = d === null && o === null ? null : (d || 0) + (o || 0);
+  });
+  while (pts.length && pts[0].rev === null && pts[0].ni === null) pts.shift();
+  if (!pts.length) { emptyChartMsg(el.id, '이 기간엔 데이터가 없어요.'); return; }
+  var x = pts.map(function(p){ return p.x; });
+  var bar = function(name, key, color){
+    return {x: x, y: pts.map(function(p){ return p[key]; }), type: 'bar', name: name, marker: {color: color},
+            hovertemplate: '%{x}<br>' + name + ' %{y:,.0f}억원<extra></extra>'};
+  };
+  var traces = [bar('영업수익', 'rev', '#2E2A6E'), bar('대손비용', 'dae', '#E3B0A8'), bar('당기순이익', 'ni', '#8FBFD3')];
+  if (pts.length <= 24) {
+    traces[2].text = pts.map(function(p){ return p.ni === null ? '' : Math.round(p.ni).toLocaleString('en-US'); });
+    traces[2].textposition = 'outside'; traces[2].textangle = 0; traces[2].cliponaxis = false;
+    traces[2].constraintext = 'none'; traces[2].textfont = {size: 11, color: '#222'};
+  }
+  var vals = [0];
+  pts.forEach(function(p){ [p.rev, p.dae, p.ni].forEach(function(v){ if (v !== null) vals.push(v); }); });
+  var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), pad = (hi - lo) * 0.09;   // 막대 위·아래 숫자 자리
+  plotReact(el.id, traces, {
+    height: 400, margin: {t: 80, b: yearly ? 40 : 60, l: 60, r: 10}, barmode: 'group', bargap: 0.25,
+    title: {text: '<b>' + el.dataset.name + '</b> (억원) - ' + KIS.company, x: 0.5, xanchor: 'center', font: {size: 14}},
+    xaxis: yearly ? {type: 'category', categoryorder: 'array', categoryarray: x, tickfont: {size: 11}} : kisXAxis(x.length),
+    yaxis: {tickformat: ',', zeroline: true, zerolinecolor: '#999', range: [lo < 0 ? lo - pad : 0, hi + pad]},
+    showlegend: true, legend: {orientation: 'h', x: 0.5, xanchor: 'center', y: 1.02, yanchor: 'bottom'}
+  }, {displaylogo: false, responsive: true});
+}
+
 function kisIndices() {
   var q = KIS.d.quarters, n = q.length;
   var all = q.map(function(_, i){ return i; });
@@ -130,6 +186,7 @@ function kisRenderVisible() {
     if (el.offsetParent === null) return;                       // 숨겨진 탭
     if (el.dataset.v === String(KIS.version)) return;           // 이미 최신
     el.dataset.v = String(KIS.version);
+    if (el.dataset.perfbars) { kisRenderPerfBars(el, ser, idx); return; }
     if (el.dataset.stackj) { kisRenderStackJ(el, ser, idx); return; }
     if (el.dataset.hbar) { kisRenderHbar(el, idx); return; }
     if (el.dataset.cbar) { kisRenderCbar(el, idx); return; }
