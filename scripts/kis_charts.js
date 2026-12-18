@@ -137,10 +137,10 @@ function kisRenderPerfBars(el, ser, idx) {
             hovertemplate: '%{x}<br>' + name + ' %{y:,.0f}억원<extra></extra>'};
   };
   var traces = [bar('영업수익', 'rev', '#2E2A6E'), bar('대손비용', 'dae', '#E3B0A8'), bar('당기순이익', 'ni', '#8FBFD3')];
-  if (pts.length <= 24) {
+  if (pts.length <= (yearly ? 24 : 9)) {   // 반폭이라 분기별은 막대가 적을 때만 숫자 표시
     traces[2].text = pts.map(function(p){ return p.ni === null ? '' : Math.round(p.ni).toLocaleString('en-US'); });
     traces[2].textposition = 'outside'; traces[2].textangle = 0; traces[2].cliponaxis = false;
-    traces[2].constraintext = 'none'; traces[2].textfont = {size: 11, color: '#222'};
+    traces[2].constraintext = 'none'; traces[2].textfont = {size: 10, color: '#222'};
   }
   var vals = [0];
   pts.forEach(function(p){ [p.rev, p.dae, p.ni].forEach(function(v){ if (v !== null) vals.push(v); }); });
@@ -148,7 +148,7 @@ function kisRenderPerfBars(el, ser, idx) {
   plotReact(el.id, traces, {
     height: 400, margin: {t: 80, b: yearly ? 40 : 60, l: 60, r: 10}, barmode: 'group', bargap: 0.25,
     title: {text: '<b>' + el.dataset.name + '</b> (억원) - ' + KIS.company, x: 0.5, xanchor: 'center', font: {size: 14}},
-    xaxis: yearly ? {type: 'category', categoryorder: 'array', categoryarray: x, tickfont: {size: 11}} : kisXAxis(x.length),
+    xaxis: yearly ? {type: 'category', categoryorder: 'array', categoryarray: x, tickfont: {size: 10}} : kisXAxis(x.length),
     yaxis: {tickformat: ',', zeroline: true, zerolinecolor: '#999', range: [lo < 0 ? lo - pad : 0, hi + pad]},
     showlegend: true, legend: {orientation: 'h', x: 0.5, xanchor: 'center', y: 1.02, yanchor: 'bottom'}
   }, {displaylogo: false, responsive: true});

@@ -415,16 +415,17 @@ def render_list_tab(rows: list[dict], qlabel: str) -> str:
 def _perf_bars(prefix):
     title = "영업수익·대손비용·당기순이익"
     return (
-        f'<h4>{title}</h4><div class="kis-perf-box">'
+        f'<h4>{title}</h4>'
+        '<div class="grid" style="grid-template-columns:repeat(2,1fr);"><div class="cell kis-perf-box">'
         '<div class="period-bar kis-perf-mode"><span class="period-label">보기</span>'
         '<button data-mode="q" onclick="kisPerfMode(this)">분기별</button>'
         '<button data-mode="y" class="active" onclick="kisPerfMode(this)">연도별</button></div>'
-        '<div class="grid" style="grid-template-columns:1fr;"><div class="cell">'
         f'<div id="kis-{prefix}-perfbars" class="plotly-chart kis-chart" data-key="perfbars" data-type="perfbars" data-perfbars="1" data-mode="y" '
         f'data-name="{title}" data-unit="억원"></div>'
         '<p class="caption">위에서 고른 회사(기본은 부동산신탁 전체) 기준이에요. 영업수익은 충당금·대손충당금 환입액을 뺀 값이에요. '
         '대손비용 = 대손상각비 등 + 기타대손상각비 + 충당금전입액 - 환입액이라서, 표의 "대손비용"에 "기타충당금적립"을 더한 값이에요. '
-        '연도별은 연간 누계이고, 마지막 해가 끝나지 않았으면 전년 같은 기간과 나란히 보여요.</p></div></div></div>'
+        '연도별은 연간 누계이고, 마지막 해가 끝나지 않았으면 전년 같은 기간과 나란히 보여요.</p></div>'
+        '<div class="cell"></div></div>'
     )
 
 
