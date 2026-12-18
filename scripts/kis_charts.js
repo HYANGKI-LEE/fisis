@@ -483,7 +483,7 @@ function kisRenderRspread(el, ser, idx) {
      hovertemplate: '%{x}<br>' + cfg.b.n + ' %{y:.2f}%<extra></extra>'}
   ];
   plotReact(el.id, traces, {
-    height: 430, margin: {t: 95, b: 60, l: 55, r: 15}, title: kisTitle(el), barmode: 'overlay', xaxis: kisXAxis(x.length),
+    height: cfg.h || 430, margin: {t: 95, b: 60, l: 55, r: 15}, title: kisTitle(el), barmode: 'overlay', xaxis: kisXAxis(x.length),
     yaxis: {ticksuffix: '%', rangemode: 'tozero'}, legend: {orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom', font: {size: 11}}
   }, {displaylogo: false, responsive: true});
 }
@@ -502,6 +502,7 @@ function kisRenderCmp3(el, ser, idx) {
   if (KIS.d.solid) {   // 점선 없이 색으로만 구분 (은행 페이지)
     pal = [['#333333', 'solid'], ['#ED7D31', 'solid'], ['#F5B301', 'solid'], ['#70AD47', 'solid'], ['#8E44AD', 'solid'], ['#16A5A5', 'solid'], ['#B05A9E', 'solid']];
   }
+  if (cfg.solid) pal = pal.map(function(p){ return [p[0], 'solid']; });
   if (!isAll) sources.push({name: kisShort(KIS.company), s: ser, color: '#2980B9', width: 2.8, dash: 'solid'});
   sources.push({name: KIS.d.groups ? KIS.d.allLabel : '업권 전체', s: all, color: pal[0][0], width: 2.2, dash: pal[0][1]});
   groups.forEach(function(gl, gi){
@@ -551,7 +552,7 @@ function kisRenderDual(el, ser, idx) {
                  connectgaps: true, line: {color: '#E8312F', width: 2.6}, hovertemplate: '%{x}<br>' + cfg.ln + ' %{y:.1f}%<extra></extra>'});
   }
   plotReact(el.id, traces, {
-    height: 340, margin: {t: 50, b: 60, l: 60, r: 45}, title: kisTitle(el), xaxis: kisXAxis(x.length),
+    height: cfg.h || 340, margin: {t: cfg.h ? 95 : 50, b: 60, l: 60, r: 45}, title: kisTitle(el), xaxis: kisXAxis(x.length),
     yaxis: {tickformat: ','}, yaxis2: {overlaying: 'y', side: 'right', showgrid: false, ticksuffix: '%'}, legend: {}
   }, {displaylogo: false, responsive: true});
 }

@@ -168,10 +168,12 @@ def _row_charts(rows):
     return out
 
 
-def _c(key, title, metric, unit="%", gray=True):
+def _c(key, title, metric, unit="%", gray=True, solid=False):
     extra = {"k": metric}
     if gray:
         extra["gray"] = True
+    if solid:
+        extra["solid"] = True      # 비교선도 색은 그대로 두고 실선
     return (key, title, unit, "cmp3", extra)
 
 
@@ -194,12 +196,12 @@ SECTIONS = {
     "pf": [
         ("pf_c_rev", "영업수익", "억원", "bar", None), ("pf_c_margin", "이자마진", "억원", "bar", None), ("pf_c_sga", "판매비와관리비", "억원", "bar", None),
         ("pf_c_credit", "대손비용", "억원", "bar", None), ("pf_c_preop", "충전영업이익", "억원", "bar", None), ("pf_c_ni", "당기순이익", "억원", "bar", None),
-        _c("pf_c_roa", "ROA (분기 연율화)", "pf_roa_q", gray=False), _c("pf_c_roa4", "ROA (4분기 누적)", "pf_roa_4", gray=False),
-        _c("pf_c_roe", "ROE (분기 연율화)", "pf_roe_q", gray=False), _c("pf_c_roe4", "ROE (4분기 누적)", "pf_roe_4", gray=False),
-        _c("pf_c_margin_r", "이자마진율", "pf_margin", gray=False), _c("pf_c_yield", "운용수익률", "pf_yield", gray=False),
-        _c("pf_c_fund", "조달비용률", "pf_fund", gray=False), _c("pf_c_credit_r", "대손부담률", "pf_credit", gray=False),
-        _c("pf_c_sga_r", "판관비부담률", "pf_sga", gray=False), _c("pf_c_preop_r", "충전영업이익률", "pf_preop", gray=False),
-        _c("pf_c_cir", "수지비율 (비용/수익)", "pf_cir", gray=False),
+        _c("pf_c_roa", "ROA (분기 연율화)", "pf_roa_q", gray=False, solid=True), _c("pf_c_roa4", "ROA (4분기 누적)", "pf_roa_4", gray=False, solid=True),
+        _c("pf_c_roe", "ROE (분기 연율화)", "pf_roe_q", gray=False, solid=True), _c("pf_c_roe4", "ROE (4분기 누적)", "pf_roe_4", gray=False, solid=True),
+        _c("pf_c_margin_r", "이자마진율", "pf_margin", gray=False, solid=True), _c("pf_c_yield", "운용수익률", "pf_yield", gray=False, solid=True),
+        _c("pf_c_fund", "조달비용률", "pf_fund", gray=False, solid=True), _c("pf_c_credit_r", "대손부담률", "pf_credit", gray=False, solid=True),
+        _c("pf_c_sga_r", "판관비부담률", "pf_sga", gray=False, solid=True), _c("pf_c_preop_r", "충전영업이익률", "pf_preop", gray=False, solid=True),
+        _c("pf_c_cir", "수지비율 (비용/수익)", "pf_cir", gray=False, solid=True),
     ],
     "am": [
         ("am_stack", "영업자산 구성", "조원", "stackj", {"top": 1, "bars": [
@@ -247,6 +249,8 @@ PAIRED = {"aq", "cp"}   # 차트마다 회사별 비교 차트를 같은 순서�
 ALLCO_YMAX = {"aq_subr": {"ymax": 8}, "aq_cov": {"ymax": 300}, "aq_cov_req": {"ymax": 300}, "aq_credit_cost": {"ymax": 5}}
 
 CHART_NOTES = {
+    "pf_top_asset": "위에서 고른 회사(기본은 캐피탈사 전체)의 분기말 총자산과 전년 같은 분기 대비 증가율이에요. 합산은 1년 전에도 공시한 회사만으로 증가율을 계산해요.",
+    "pf_top_spread": "운용수익률 = 운용수익 ÷ 총자산 평잔, 조달비용률 = 이자비용 ÷ 차입부채 평잔(누계 연환산)이에요. 막대는 운용수익률 - 조달비용률이라서, 표의 이자마진율(이자마진 ÷ 총자산)과는 값이 달라요.",
     "pr_dual": "막대: 당기순이익(당분기, 좌축), 선: ROA(우축, 당분기 순이익 ×4 ÷ 총자산 분기 평잔).",
     "pf_c_rev": "차트의 손익은 모두 분기 개별 금액이에요(표는 연초부터의 누계).",
     "pf_c_roa": "ROA = 당분기 당기순이익 ×4 ÷ 총자산 분기 평잔. 표의 ROA(누계 연환산)와 값이 달라요.",
@@ -323,7 +327,7 @@ def render_controls() -> str:
 
 def _cell(prefix, key, name, unit, kind, extra):
     attrs = ""
-    if kind in ("dual", "cmp3", "cmp3m", "stackj", "scatter", "allco"):
+    if kind in ("dual", "cmp3", "cmp3m", "stackj", "scatter", "allco", "rspread"):
         attrs = f" data-{kind}='{json.dumps(extra, ensure_ascii=False)}'"
     elif kind in ("multi", "stack"):
         spec = [{"k": k, "n": n, "c": c} for k, n, c in extra]
@@ -405,6 +409,16 @@ def render_list_tab(rows: list[dict], qlabel: str) -> str:
     )
 
 
+# 수익성 추이 위의 2열 차트: 총자산·증가율 / 운용수익률·조달비용률과 그 차이
+PF_TOP = [
+    ("pf_top_asset", "총자산과 증가율(YoY)", "억원 / %", "dual",
+     {"bar": "bs_asset", "line": "gr_asset_y", "bn": "총자산", "ln": "총자산 증가율(YoY, 우)", "h": 410}),
+    ("pf_top_spread", "운용수익률·조달비용률·이자마진율", "%", "rspread",
+     {"a": {"k": "pf_yield", "n": "운용수익률", "c": BLUE}, "b": {"k": "pf_fund", "n": "조달비용률", "c": RED},
+      "bar": {"n": "이자마진율(차이)", "c": "#BFD3E6"}, "h": 410}),
+]
+
+
 def render_bodies(prefix: str, quarters: list[str], list_html: str = "") -> list[str]:
     ctl = render_controls()
 
@@ -420,7 +434,7 @@ def render_bodies(prefix: str, quarters: list[str], list_html: str = "") -> list
     bodies = {
         "주요 지표": ctl + _tables("주요 지표") + _cbar(prefix, "cb_key", "회사별 지표 비교", CBAR_KEY, quarters) + sec("key"),
         "최근 실적": ctl + _cbar(prefix, "cb_perf", "회사별 실적 비교", CBAR_PERF, quarters) + sec("perf_trend") + _ctable("회사별 최신 실적"),
-        "수익성": ctl + _tables("수익성") + sec("pf"),
+        "수익성": (ctl + _tables("수익성") + '<h4>총자산 성장과 운용·조달 금리</h4>' + _grid(prefix, PF_TOP, cols=2) + sec("pf")),
         "자산구성": ctl + _tables("자산구성") + sec("am"),
         "자산건전성": ctl + _tables("자산건전성") + sec("aq"),
         "자본적정성": ctl + _tables("자본적정성") + sec("cp"),
