@@ -550,8 +550,21 @@ def render_sb_deposit_section(sector_key: str, kis_payload: dict | None = None) 
             nim_cell = (f'<div class="cell"><div id="sbNimChart-{sector_key}" class="plotly-chart"></div>'
                         '<p class="caption">국고채 3년은 ECOS 일별 금리의 월평균(왼쪽 축)이고, 저축은행 전체 NIM은 FISIS로 계산한 분기 값(오른쪽 축)이에요. '
                         'NIM = (이자수익 - 이자비용) × 4 ÷ 이자수익자산 분기 평잔이에요.</p></div>')
+    btns = "".join(
+        f'<button{" class=\"active\"" if p == "전체" else ""} onclick="{"sbToggleCustom" if p == "설정" else "sbSetPeriod"}'
+        f'(\'{sector_key}\'{"" if p == "설정" else f",\'{p}\'"},this)">{p}</button>'
+        for p in RANGE_PRESETS
+    )
+    period_bar = (
+        f'<div class="period-bar" data-sbdep="{sector_key}"><span class="period-label">기간</span>{btns}</div>'
+        f'<div class="custom-range" id="sbdep-custom-{sector_key}">'
+        f'<input type="text" id="sbdep-start-{sector_key}" placeholder="2018.01" style="width:90px;"> ~ '
+        f'<input type="text" id="sbdep-end-{sector_key}" placeholder="2026.10" style="width:90px;"> '
+        f'<button onclick="sbApplyCustom(\'{sector_key}\')">적용</button></div>'
+    )
     return (
         '<h4>시장금리와 저축은행: 정기예금(1년) 금리 · 국고채 3년 · NIM</h4>'
+        + period_bar +
         f'<script type="application/json" id="sbdep-{sector_key}">{json.dumps(data, separators=(",", ":"))}</script>'
         '<div class="grid" style="grid-template-columns:repeat(3,1fr);"><div class="cell">'
         f'<div id="sbDepChart-{sector_key}" class="plotly-chart"></div>'
@@ -1346,30 +1359,74 @@ function renderTable(sector) {
 
 var CR_RANGE = {};
 
+var SB_RANGE = {};
+function sbMonthIdx(str) {   // '2018.01' / '2018-01' / '2018.Q1'(분기는 시작월) -> YYYYMM 숫자, 해석 불가면 null
+  var m = /^(\\d{4})[.\\-](\\d{1,2})$/.exec(str), q = /^(\\d{4})\\.?Q([1-4])$/i.exec(str);
+  if (m) return +m[1] * 100 + +m[2];
+  if (q) return +q[1] * 100 + (+q[2] - 1) * 3 + 1;
+  return null;
+}
+function sbSetPeriod(sector, preset, btn) {
+  SB_RANGE[sector] = {preset: preset, start: null, end: null};
+  var bar = document.querySelector('.period-bar[data-sbdep="' + sector + '"]');
+  bar.querySelectorAll('button').forEach(function(b){ b.classList.remove('active'); });
+  if (btn) btn.classList.add('active');
+  document.getElementById('sbdep-custom-' + sector).classList.remove('show');
+  renderSbDeposit(sector);
+}
+function sbToggleCustom(sector, btn) {
+  document.getElementById('sbdep-custom-' + sector).classList.toggle('show');
+  var bar = document.querySelector('.period-bar[data-sbdep="' + sector + '"]');
+  bar.querySelectorAll('button').forEach(function(b){ b.classList.remove('active'); });
+  if (btn) btn.classList.add('active');
+}
+function sbApplyCustom(sector) {
+  var s = sbMonthIdx(document.getElementById('sbdep-start-' + sector).value.trim());
+  var e = sbMonthIdx(document.getElementById('sbdep-end-' + sector).value.trim());
+  if (!s || !e) return;
+  SB_RANGE[sector] = {preset: '설정', start: s, end: e};
+  renderSbDeposit(sector);
+}
 function renderSbDeposit(sector) {
   var el = document.getElementById('sbdep-' + sector);
   if (!el) return;
   var d = JSON.parse(el.textContent);
-  var x = d.m.map(function(m){ return m.slice(0, 4) + '-' + m.slice(4, 6) + '-01'; });
-  var traces = [{x: x, y: d.v, type: 'scatter', mode: 'lines', name: '저축은행 정기예금(1년)',
+  var ym = function(m){ return +m; };
+  var last = ym(d.m[d.m.length - 1]), first = ym(d.m[0]);
+  var st = SB_RANGE[sector] || {preset: '전체'}, lo = first, hi = last;
+  if (st.preset === '설정') { lo = st.start; hi = st.end; }
+  else if (st.preset !== '전체') {
+    var n = parseInt(st.preset, 10), y = Math.floor(last / 100), mo = last % 100 - n * 12 + 1;
+    while (mo <= 0) { mo += 12; y -= 1; }
+    lo = y * 100 + mo;
+  }
+  var idx = [];
+  d.m.forEach(function(m, i){ if (ym(m) >= lo && ym(m) <= hi) idx.push(i); });
+  if (!idx.length) { emptyChartMsg('sbDepChart-' + sector, '이 기간엔 데이터가 없어요.'); if (document.getElementById('sbNimChart-' + sector)) emptyChartMsg('sbNimChart-' + sector, '이 기간엔 데이터가 없어요.'); return; }
+  var x = idx.map(function(i){ var m = d.m[i]; return m.slice(0, 4) + '-' + m.slice(4, 6) + '-01'; });
+  var yv = idx.map(function(i){ return d.v[i]; }), yk = idx.map(function(i){ return d.k ? d.k[i] : null; });
+  var tick = idx.length <= 40 ? '%Y.%m' : '%Y';
+  var traces = [{x: x, y: yv, type: 'scatter', mode: 'lines', name: '저축은행 정기예금(1년)',
       line: {color: '#2980B9', width: 2.6}, hovertemplate: '%{x|%Y.%m}<br>저축은행 정기예금(1년) %{y:.2f}%<extra></extra>'}];
-  if (d.k) traces.push({x: x, y: d.k, type: 'scatter', mode: 'lines', name: '국고채 3년', connectgaps: true,
+  if (d.k) traces.push({x: x, y: yk, type: 'scatter', mode: 'lines', name: '국고채 3년', connectgaps: true,
       line: {color: '#E8312F', width: 2.2}, hovertemplate: '%{x|%Y.%m}<br>국고채 3년 %{y:.2f}%<extra></extra>'});
   plotReact('sbDepChart-' + sector, traces, {
     height: 380, margin: {t: 50, b: 55, l: 50, r: 10}, hovermode: 'x unified',
-    xaxis: {type: 'date', tickformat: '%Y', tickfont: {size: 10}, hoverformat: '%Y.%m'},
+    xaxis: {type: 'date', tickformat: tick, tickfont: {size: 10}, hoverformat: '%Y.%m'},
     yaxis: {ticksuffix: '%', rangemode: 'tozero'},
     legend: {orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom', font: {size: 10}}
   }, {displaylogo: false, responsive: true});
   if (d.nq && document.getElementById('sbNimChart-' + sector)) {
+    var nx = [], ny = [];
+    d.nq.forEach(function(q, i){ var m = +(q.slice(0, 4) + q.slice(5, 7)); if (m >= lo && m <= hi) { nx.push(q); ny.push(d.nv[i]); } });
     plotReact('sbNimChart-' + sector, [
-      {x: x, y: d.k, type: 'scatter', mode: 'lines', name: '국고채 3년(좌)', connectgaps: true, line: {color: '#2B2D6E', width: 2.4},
+      {x: x, y: yk, type: 'scatter', mode: 'lines', name: '국고채 3년(좌)', connectgaps: true, line: {color: '#2B2D6E', width: 2.4},
        hovertemplate: '%{x|%Y.%m}<br>국고채 3년 %{y:.2f}%<extra></extra>'},
-      {x: d.nq, y: d.nv, type: 'scatter', mode: 'lines', yaxis: 'y2', name: '저축은행 NIM(우)', connectgaps: true, line: {color: '#E8312F', width: 2.6},
+      {x: nx, y: ny, type: 'scatter', mode: 'lines', yaxis: 'y2', name: '저축은행 NIM(우)', connectgaps: true, line: {color: '#E8312F', width: 2.6},
        hovertemplate: '%{x|%Y.%m}<br>저축은행 NIM %{y:.2f}%<extra></extra>'}
     ], {
       height: 380, margin: {t: 50, b: 55, l: 50, r: 45}, hovermode: 'x unified',
-      xaxis: {type: 'date', tickformat: '%Y', tickfont: {size: 10}, hoverformat: '%Y.%m'},
+      xaxis: {type: 'date', tickformat: tick, tickfont: {size: 10}, hoverformat: '%Y.%m'},
       yaxis: {ticksuffix: '%', rangemode: 'tozero'},
       yaxis2: {overlaying: 'y', side: 'right', ticksuffix: '%', showgrid: false, rangemode: 'tozero'},
       legend: {orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom', font: {size: 10}}
