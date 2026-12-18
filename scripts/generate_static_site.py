@@ -548,7 +548,7 @@ def render_sb_deposit_section(sector_key: str, kis_payload: dict | None = None) 
             data["nq"] = [f"{q[:4]}-{int(q[-1]) * 3:02d}-01" for q, _ in qs]
             data["nv"] = [round(v, 3) for _, v in qs]
             nim_cell = (f'<div class="cell"><div id="sbNimChart-{sector_key}" class="plotly-chart"></div>'
-                        '<p class="caption">국고채 3년은 ECOS 일별 금리의 월평균(왼쪽 축)이고, 저축은행 전체 NIM은 FISIS로 계산한 분기 값(오른쪽 축)이에요. '
+                        '<p class="caption">국고채 3년은 ECOS 일별 금리의 월평균(왼쪽 축)이고, 저축은행 전체 NIM은 FISIS로 계산한 분기 값(오른쪽 축, 위가 낮은 값인 역축)이에요. '
                         'NIM = (이자수익 - 이자비용) × 4 ÷ 이자수익자산 분기 평잔이에요.</p></div>')
     btns = "".join(
         f'<button{" class=\"active\"" if p == "전체" else ""} onclick="{"sbToggleCustom" if p == "설정" else "sbSetPeriod"}'
@@ -1422,13 +1422,13 @@ function renderSbDeposit(sector) {
     plotReact('sbNimChart-' + sector, [
       {x: x, y: yk, type: 'scatter', mode: 'lines', name: '국고채 3년(좌)', connectgaps: true, line: {color: '#2B2D6E', width: 2.4},
        hovertemplate: '%{x|%Y.%m}<br>국고채 3년 %{y:.2f}%<extra></extra>'},
-      {x: nx, y: ny, type: 'scatter', mode: 'lines', yaxis: 'y2', name: '저축은행 NIM(우)', connectgaps: true, line: {color: '#E8312F', width: 2.6},
+      {x: nx, y: ny, type: 'scatter', mode: 'lines', yaxis: 'y2', name: '저축은행 NIM(우, 역축)', connectgaps: true, line: {color: '#E8312F', width: 2.6},
        hovertemplate: '%{x|%Y.%m}<br>저축은행 NIM %{y:.2f}%<extra></extra>'}
     ], {
       height: 380, margin: {t: 50, b: 55, l: 50, r: 45}, hovermode: 'x unified',
       xaxis: {type: 'date', tickformat: tick, tickfont: {size: 10}, hoverformat: '%Y.%m'},
       yaxis: {ticksuffix: '%', rangemode: 'tozero'},
-      yaxis2: {overlaying: 'y', side: 'right', ticksuffix: '%', showgrid: false, rangemode: 'tozero'},
+      yaxis2: {overlaying: 'y', side: 'right', ticksuffix: '%', showgrid: false, rangemode: 'tozero', autorange: 'reversed'},
       legend: {orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom', font: {size: 10}}
     }, {displaylogo: false, responsive: true});
   }
