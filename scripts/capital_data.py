@@ -61,6 +61,9 @@ class CapitalData:
         self.qcols = [c for c in df.columns if re.fullmatch(r"\d{6}", str(c)) and int(c) >= START_YM]
         df["금융회사코드"] = pd.to_numeric(df["금융회사코드"], errors="coerce")
         df = df[df["금융회사코드"].isin({c for _, c in CO_LIST})].copy()
+        # 회사별 유형(FISIS 금융구분: 리스사/할부금융사/신기술금융사) - 34개사 모두 한 유형에만 속함
+        code_name = {c: n for n, c in CO_LIST}
+        self.type_of = {code_name[c]: str(t) for c, t in df.groupby("금융회사코드")["금융구분"].first().items()}
         df[self.qcols] = df[self.qcols].apply(pd.to_numeric, errors="coerce")
         df["코드"] = df["코드"].astype(str)
         # 통계표코드 앞 2글자(SK/ST/SN)는 업종 구분이라 떼고 뒤 3글자로 묶는다 (예: SK118/ST118/SN118 -> 118)
@@ -343,7 +346,7 @@ def build_list_rows():
     last = cd.cal[-1]
     cols = {k: cd.value(k)[last] for k in LIST_KEYS}
     pick = lambda x: None if x is None or not np.isfinite(x) else float(x)
-    rows = [{"name": n, **{k: pick(cols[k].get(n)) for k in LIST_KEYS}} for n in cd.names if pick(cols["bs_asset"].get(n))]
+    rows = [{"name": n, "type": cd.type_of.get(n, ""), **{k: pick(cols[k].get(n)) for k in LIST_KEYS}} for n in cd.names if pick(cols["bs_asset"].get(n))]
     return rows, format_ym(int(last))
 
 

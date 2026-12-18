@@ -390,16 +390,17 @@ def render_list_tab(rows: list[dict], qlabel: str) -> str:
     for i, r in enumerate(rows, 1):
         grades = RATINGS.get(r["name"], (None, None, None))[:2]
         body.append(
-            "<tr>" + cell(i, i) + f'<td data-v="{r["name"]}">{r["name"]}</td>'
+            "<tr>" + cell(i, i) + f'<td data-v="{r["name"]}" style="white-space:nowrap;">{r["name"]}</td>'
+            + f'<td data-v="{r.get("type", "")}" style="text-align:center;white-space:nowrap;">{r.get("type", "")}</td>'
             + amt(r["bs_asset"]) + amt(r["bs_equity"]) + pct(r["pf_roa"]) + pct(r["cp_adjr"], 1) + pct(r["aq_subr"]) + pct(r["aq_delr"])
             + pct(r["ms_asset"])
             + "".join(f'<td data-v="{_grade_rank(x)}" style="text-align:center;">{x or ""}</td>' for x in grades)
             + "</tr>"
         )
-    heads = ["No", "금융회사명", "총자산(억원)", "자기자본(억원)", "ROA", "조정자기자본비율", "고정이하여신비율", "연체율", "총자산 점유율", "한기평(KR)", "한신평"]
+    heads = ["No", "금융회사명", "유형", "총자산(억원)", "자기자본(억원)", "ROA", "조정자기자본비율", "고정이하여신비율", "연체율", "총자산 점유율", "한기평(KR)", "한신평"]
     th = "".join(
-        f'<th class="sortable" data-text="{1 if i == 1 else 0}"{" data-dir=" + chr(34) + "-1" + chr(34) if i == 2 else ""} '
-        f'onclick="tblSort(this)">{h}<span class="sort-arrow">{" ▼" if i == 2 else ""}</span></th>'
+        f'<th class="sortable" data-text="{1 if i in (1, 2) else 0}"{" data-dir=" + chr(34) + "-1" + chr(34) if i == 3 else ""} '
+        f'onclick="tblSort(this)">{h}<span class="sort-arrow">{" ▼" if i == 3 else ""}</span></th>'
         for i, h in enumerate(heads))
     return (
         f'<h4>캐피탈사 전체 리스트 <span class="caption" style="font-weight:normal;">(재무는 {qlabel} 기준, 열 제목을 누르면 정렬)</span></h4>'
@@ -407,7 +408,7 @@ def render_list_tab(rows: list[dict], qlabel: str) -> str:
         f'<p class="caption">신평사(한기평 Data Sheet·한신평 Data package·NICE NDB) 할부리스 자료에 개별 시트가 있는 {len(rows)}곳이에요(농심캐피탈은 FISIS 통계가 없어 제외). '
         '재무 수치는 FISIS 기준이고 ROA는 당기순이익(누계, 연환산) ÷ ((직전 결산말+해당 시점) 총자산 평균)이에요. '
         '신용등급은 한기평 Data Sheet 2026.3Q·한신평 Data package 2026.2Q의 신용등급 현황(장기, S=안정적)이고 비어 있는 칸은 해당 신평사 자료에 없는 회사예요. '
-        'NICE 자료(NDB)에는 신용등급이 없어서 열을 두지 않았어요.</p>'
+        'NICE 자료(NDB)에는 신용등급이 없어서 열을 두지 않았어요. 유형은 FISIS 금융구분(리스사·할부금융사·신기술금융사)이에요.</p>'
     )
 
 
